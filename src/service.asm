@@ -101,6 +101,27 @@ t_tapion:                       ; 1A63h, TAPION
         di
         ld hl,tapion
         jp tramp
+; Restores SLTTBL[ps]'s page-0 bits to T0's subslot after sub has paged T0 back
+; in following a sub-ROM CALSLT, preserving AF', BC, DE, HL, IX, and IY.
+t_fix:
+        push hl
+        push bc
+        ld c,a                  ; old_sub (bits 1..0 = T0's subslot)
+        in a,(0A8h)
+        and 3
+        add a,0C5h              ; SLTTBL = FCC5h
+        ld l,a
+        ld h,0FCh
+        ld a,c
+        xor (hl)
+        and 3
+        xor (hl)
+        ld (hl),a
+        pop bc
+        pop hl
+        pop af                  ; discard old_a8
+        ex af,af'
+        ret
         fill_to 1ABCh
 t_tapin:                        ; 1ABCh, TAPIN
         di
@@ -108,8 +129,10 @@ t_tapin:                        ; 1ABCh, TAPIN
         jp tramp
 
 ; CALSLT subslot hook when T0 and sub-ROM share one slot (docs/internals/service-and-resident.md).
-; For a page-0 call into our slot, defers the subslot write in t_pend for t_c/sub
-; and returns the BIOS helper's register contract (A, B, C, D, H, L); otherwise chains.
+; For a page-0 call into our slot (requires page 3 in T0's primary slot; BIOS
+; fallback cannot safely run a sub-ROM in T0's slot otherwise), defers the
+; subslot write in t_pend for t_c/sub and returns the BIOS helper's register
+; contract (A, B, C, D, H, L); otherwise chains.
 t_s:
         push af
         ld a,h
@@ -331,9 +354,7 @@ sub:
         ex af,af'
         pop af
         ld (0FFFFh),a
-        pop af
-        ex af,af'
-        ret
+        jp t_fix                ; restore SLTTBL[ps] page-0 bits, drop old_a8, return AF'
 
 ; e_run's scratch bytes and stack. Its deepest path takes 20 bytes of the
 ; stack, or 22 with sub0 between e_run and tramp: 4 for the calls of tramp
@@ -410,7 +431,8 @@ T0MODE  equ 1
         include "tape.inc"
 ; T0 has no room for the manual tape, so the tape is automatic in this mode
 ; (docs/internals/service-and-resident.md, The manual tape), and TAPIOF and STMOTR have nothing to stop.
-; Each returns as the BIOS's routine does, as T0's stubs above.
+; Each returns as the BIOS's routine does, as T0's stubs above. Note STMOTR
+; omits the BIOS's A=0FFh toggle semantics (only A=1 leaves E_STOP unchanged).
 tapiof:                         ; TAPIOF and TAPOOF
 tapoof:
         ei
@@ -490,6 +512,9 @@ resb:
 ; wrappers after it keep their places. They use no address of their own. They
 ; leave the call out when the game's stack is in the entry's page, which the
 ; call takes from the game, and keep the interrupts as they are until RDSLT.
+; Both are size-locked to 45 and 55 bytes (see asserts below): res3g requires
+; callers to hold interrupts off around its A8h switch, and both only test
+; (SP & C000h) after PUSH AF/HL rather than a full stack margin.
 res3g:
         push af
         push hl

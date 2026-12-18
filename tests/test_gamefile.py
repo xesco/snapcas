@@ -243,6 +243,24 @@ class MachineFile(Folder):
         self.refused(self.TEXT, r"vg8020-carnivore2.txt:1: unknown key speed", {support.VG8020: "speed 1\n"},
                      support.VG8020)
 
+    def test_validation_rejects_traversal_ffff_and_handles_single_quotes_and_overrides(self):
+        self.refused("cas ../EVIL.CAS\n", r"plain file or variant name")
+        self.refused("cas A.CAS\nside2 sub/B.CAS\n", r"plain file or variant name")
+        self.refused("cas A.CAS\ncapture ../bad\n", r"plain file or variant name")
+        self.refused("cas A.CAS\nrescode FFFF\n", r"below FFFFh")
+        self.refused("cas A.CAS\nresstack FFFF\n", r"below FFFFh")
+        self.refused("cas A.CAS\nload '\u2603'\n", r"Latin-1")
+        self.refused("cas A.CAS\nurl https://example.org/a.zip\nsha1 " + "0" * 40 + " " + "1" * 40 + "\n",
+                     r"sha1 for each side")
+        game = self.read("cas A.CAS\nkeys 10 'play'\n")
+        self.assertEqual(game.keys, [(10, "text", "play")])
+        # Child machine overrides parent's rescall/rescode/resstack.
+        child = self.read("cas A.CAS\nrescall 4000\nrescode D000\nresstack D100\n",
+                          "sx2-extramapper-mcp",
+                          {"sx2": "rescall 5000\nrescode E000\nresstack E100\n",
+                           "sx2-extramapper-mcp": "rescall no\nrescode F000\nresstack no\n"})
+        self.assertEqual((child.rescall, child.rescode, child.resstack), ("no", 0xF000, "no"))
+
 
 class ShippedGameFiles(unittest.TestCase):
     def test_each_game_file_links_its_zips_on_file_hunter(self):

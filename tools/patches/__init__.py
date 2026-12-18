@@ -34,9 +34,16 @@ def tcl(side1, side2):
 
 
 def patch(data, findings):
-    """Writes the patched bytes of the findings into data, a bytearray."""
+    """Writes the patched bytes of the findings into data, a bytearray,
+    checking that overlapping patches do not disagree."""
+    written = {}
     for f in findings:
         if f.new is not None:
+            for i, b in enumerate(f.new):
+                at = f.offset + i
+                if at in written and written[at] != b:
+                    raise ValueError(f"conflicting patches at offset {at:04X}h")
+                written[at] = b
             data[f.offset:f.offset + len(f.new)] = f.new
 
 

@@ -173,6 +173,42 @@ class Script(unittest.TestCase):
         self.assertEqual([check.restore_seconds(size) for size in (0, 16384, 184320, 364544, 700000)],
                          [120, 120, 120, 208, 371])
 
+    def test_first_difference_and_tape_read_guards(self):
+        report = self.report("""
+set ::C(cpos) {}
+set d1 [first_difference [binary format H* 0102] [binary format H* 010203]]
+set d2 [tape_read]
+set ::K(a8) [format %02X [debug read ioports 0xA8]]
+set p3ps [expr {([want a8] >> 6) & 3}]
+set ::K(sub$p3ps) 55
+set ::K(fc) 03
+set ::C(part) {0xFCE1 0xFD7E 0xFCF8 0}
+set ::dosslot 0x83
+proc page0_selects {slot sub} { return 1 }
+proc subslot_reg {ps} { return 0x95 }
+set p3_bad [p3_selected]
+proc subslot_reg {ps} { return 0x55 }
+set p3_ok [p3_selected]
+set s_other 0; set s_t0 0; set s_code 0
+rename debug _real_debug
+proc debug {args} {
+    if {[lindex $args 0] eq "read" && [lindex $args 1] eq "MSX Memory Mapper I/O"} { return $::fake_fc }
+    if {[lindex $args 0] eq "read" && [lindex $args 1] eq "memory"} {
+        if {[lindex $args 2] == 0xFCF7} { return 0x05 }
+        if {[lindex $args 2] == 0xFCF8} { return 0x06 }
+    }
+    _real_debug {*}$args
+}
+set ::fake_fc 0x07; set s_other [in_service_segment]
+set ::fake_fc 0x05; set s_t0 [in_service_segment]
+set ::fake_fc 0x06; set s_code [in_service_segment]
+rename debug {}; rename _real_debug debug
+note "d1=$d1 d2=$d2 p3=$p3_bad,$p3_ok svc=$s_other,$s_t0,$s_code"
+write_report
+stop
+""")
+        self.assertIn("d1=2 d2=0 p3=0,1 svc=0,1,1", report)
+
 
 if __name__ == "__main__":
     unittest.main()

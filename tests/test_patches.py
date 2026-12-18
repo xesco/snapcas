@@ -67,11 +67,26 @@ class SlotPatches(unittest.TestCase):
     def test_the_scan_skips_a_3eh_that_can_be_an_operand(self):
         # The PHC-28S's slot map: slot 3 holds nothing in any page.
         slots = {0: ({3}, 2), 1: ({3}, 1), 2: ({0, 3}, 2), 3: ({3}, 2)}
-        # Knight Orc's LD A,(EF3Eh) / OUT (0A8h),A, and the same after CALL.
-        for code in ("3A 3E EF D3 A8", "CD 3E EF D3 A8", "3A 00 3E EF D3 A8"):
+        # Knight Orc's LD A,(EF3Eh) / OUT (0A8h),A, and the same after CALL,
+        # plus ED/DD/CB prefixed forms.
+        for code in ("3A 3E EF D3 A8", "CD 3E EF D3 A8", "3A 00 3E EF D3 A8",
+                     "ED 5B 3E EF D3 A8", "DD 7E 3E 3D D3 A8", "CB 3E D3 A8"):
             self.assertEqual(patches.find(bytes.fromhex(code), patches.Context(slots=slots, tape=False)), [], code)
         found = patches.find(bytes.fromhex("F5 3E EF D3 A8"), patches.Context(slots=slots, tape=False))
         self.assertEqual([(f.offset, f.new) for f in found], [(1, bytes.fromhex("3E A6 D3 A8"))])
+        # DJNZ -6 / RET / LD A,(9C3Eh) / OUT (0A8h),A (SUPER25/THOR): 3Eh is an address byte.
+        self.assertEqual(patches.find(bytes.fromhex("10 FA C9 3A 3E 9C D3 A8"),
+                                      patches.Context(slots=slots, tape=False)), [])
+        # tapecode still patches real calls after 2-byte instructions whose operand is an opcode byte.
+        self.assertEqual([(f.offset, f.new) for f in patches.find(bytes.fromhex("3E 01 CD F3 00 20 F6 CD E7 00"),
+                                                                  WITH_ENTRIES)],
+                         [(2, bytes.fromhex("CD F3 FC")), (7, bytes.fromhex("CD E7 FC"))])
+        # patches.patch rejects conflicting overlapping replacements.
+        with self.assertRaises(ValueError):
+            patches.patch(bytearray(4), [
+                patches.finding.Finding("a", 0, b"\x00\x00", b"\x01\x02"),
+                patches.finding.Finding("b", 1, b"\x00", b"\x03"),
+            ])
 
     def test_the_scan_skips_a_stack_word_before_the_bioss_rdprim(self):
         # X-Racing's return address 603Eh at F37Eh, before RDPRIM at F380h.
@@ -125,6 +140,13 @@ class PageCopy(unittest.TestCase):
         self.assertEqual(patches.pagecopy.sum_byte(data, cas.spans(data), 9), 11)
         # A TSX file has no CAS block, so no sum byte.
         self.assertEqual(patches.pagecopy.sum_byte(b"ZXTape!" + bytes(20), cas.spans(b"ZXTape!" + bytes(20)), 9), -1)
+        # Embedded CAS header inside a TSX file produces no sum-byte patch in tcl().
+        tsx_data = b"ZXTape!\x1a\x01\x14" + cas.HEADER + bytes.fromhex("DBA8CB2FCB2FCB2FCB2FE60FB1") + b"\x00"
+        self.assertIn(" -1 0}", patches.pagecopy.tcl(tsx_data, b""))
+        # Cross-side ENASLT SUBSLOT enables PAGE1 patching on side 2.
+        side1 = patches.enaslt.SUBSLOT
+        side2 = patches.enaslt.PAGE1
+        self.assertIn("{2 0 ", patches.enaslt.tcl(side1, side2))
 
 
 class T0Stub(unittest.TestCase):

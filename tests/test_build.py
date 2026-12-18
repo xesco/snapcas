@@ -702,6 +702,45 @@ class ResidentCall(unittest.TestCase):
         page3[0x1400] = 0xC9
         with self.assertRaises(build.BuildError):
             self.build(service=False, game=a_game(resstack=0xD400), ram={"3-x-3-0": bytes(page3)})
+        # Explicit rescode/resstack cannot overlap H.KEYI (FD9Ah..FD9Eh) or reach FFFFh.
+        hkeyi = self.page3()
+        hkeyi[0xFD9A & 0x3FFF:0xFD9F & 0x3FFF] = b"\xC9" * 5
+        with self.assertRaises(build.BuildError):
+            self.build(service=False, game=a_game(rescode=0xFD9A), ram={"3-x-3-0": bytes(hkeyi)})
+        with self.assertRaises(build.BuildError):
+            self.build(service=False, game=a_game(resstack=0xFD9A), ram={"3-x-3-0": bytes(hkeyi)})
+        with self.assertRaises(build.BuildError):
+            self.build(service=False, game=a_game(rescode=0x10000 - 55))
+        with self.assertRaises(build.BuildError):
+            self.build(service=False, game=a_game(resstack=0x10000 - s["RESB_STACK"] - (s["sub0"] - s["resbe"])))
+        # rescode is rejected in service t0 mode.
+        with self.assertRaises(build.BuildError):
+            self.build(game=a_game("t0", rescode=0xD400))
+
+    def test_vram_service_bin_and_explicit_service_tail_bounds(self):
+        # Truncated SERVICE.BIN raises BuildError instead of struct.error.
+        bad = os.path.join(support.temp(self), "SERVICE.BIN")
+        with open(bad, "wb") as f:
+            f.write(bytes([build.SERVICE_VERSION, len(build.PARTS)]))
+        with self.assertRaises(build.BuildError):
+            build.read_service(bad)
+        # Non-16KB-multiple vram.bin raises BuildError.
+        folder = support.snapshot(support.temp(self), service=True)
+        with open(os.path.join(folder, "vram.bin"), "wb") as f:
+            f.write(bytes(100))
+        with self.assertRaises(build.BuildError):
+            build.build(Snapshot(folder), SERVICE, a_game(), support.BASIC_TAPE, b"", ())
+        # Explicit service at FCE1 rejects tail overlapping SLTTBL (FCC5h..FCC8h), and succeeds when clear.
+        ok_folder = support.snapshot(support.temp(self), service=True, sp="FCE1")
+        with self.assertRaisesRegex(build.BuildError, "FCC5h to FCC8h"):
+            build.build(Snapshot(ok_folder), SERVICE, a_game("at", entry_page=0xFC), support.BASIC_TAPE, b"", ())
+        ok2_folder = support.snapshot(support.temp(self), service=True, sp="FCC5")
+        built_ok = build.build(Snapshot(ok2_folder), SERVICE, a_game("at", entry_page=0xFC), support.BASIC_TAPE, b"", ())
+        self.assertEqual(support.Header(built_ok.header)["H_P3"], 0xFC)
+        # relocs.code_offsets rejects a differing final byte cleanly instead of struct.error.
+        import relocs
+        with self.assertRaises(SystemExit):
+            relocs.code_offsets(b"\x00\x00\x01", b"\x00\x00\x02")
 
     def test_rescall_puts_a_wrapper_before_the_part_for_the_games_own_routine(self):
         header, data, _, _, checked = self.build(game=a_game(rescall=[0xB45B]))

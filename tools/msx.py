@@ -287,16 +287,22 @@ def make_disk(image, files, size=720):
               f"catch {{ set f [open {tcl_word(result)} w]; puts $f $error; close $f }}\n"
               "exit\n")
     try:
-        run(["-machine", DISK_MACHINE], script, timeout=DISK_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise DiskError(f"{image}: openMSX did not write the disk image within {DISK_TIMEOUT} seconds", True)
-    except (OSError, MachineError) as e:
-        raise DiskError(f"{image}: openMSX did not write the disk image: {e}", True)
-    if not os.path.exists(result):
-        raise DiskError(f"{image}: openMSX did not write the disk image", True)
-    with open(result) as f:
-        error = f.read().strip()
-    os.unlink(result)
-    if error:
-        raise DiskError(f"{image}: {error}", False)
+        try:
+            run(["-machine", DISK_MACHINE], script, timeout=DISK_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise DiskError(f"{image}: openMSX did not write the disk image within {DISK_TIMEOUT} seconds", True)
+        except (OSError, MachineError) as e:
+            raise DiskError(f"{image}: openMSX did not write the disk image: {e}", True)
+        if not os.path.exists(result):
+            raise DiskError(f"{image}: openMSX did not write the disk image", True)
+        with open(result) as f:
+            error = f.read().strip()
+        if error:
+            raise DiskError(f"{image}: {error}", False)
+    finally:
+        if os.path.exists(result):
+            try:
+                os.unlink(result)
+            except OSError:
+                pass
 

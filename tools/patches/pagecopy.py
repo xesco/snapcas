@@ -7,6 +7,7 @@ import re
 
 import cas
 import msx
+import tsx
 
 # What the code is, its bytes, what it copies: "23" for pages 2 and 3 into
 # pages 0 and 1, "31" for page 3 into page 1, and whether the loader also copies
@@ -28,13 +29,13 @@ FORMS = [
 ]
 
 
-def sum_byte(data, blocks, offset):
+def sum_byte(data, blocks, offset, length=1):
     """The offset of the last byte of the CAS block that holds offset, when
     that byte is the 8-bit sum of the block's other bytes, as Level 9's
     loader checks, or -1. blocks are the blocks of data, a CAS file's bytes,
     as cas.spans gives them."""
     for start, end in blocks:
-        if start <= offset < end and end - start >= 2:
+        if start <= offset and offset + length < end and end - start >= 2:
             return end - 1 if sum(data[start:end - 1]) & 0xFF == data[end - 1] else -1
     return -1
 
@@ -53,10 +54,10 @@ def tcl(side1, side2):
     byte."""
     found = []
     for side, data in ((1, side1), (2, side2)):
-        blocks = cas.spans(data)
+        blocks = [] if data.startswith(tsx.SIGNATURE) else cas.spans(data)
         for _, pattern, copy, subslots in FORMS:
             for match in pattern.finditer(data):
-                at = sum_byte(data, blocks, match.start())
+                at = sum_byte(data, blocks, match.start(), len(match.group()))
                 found.append(f"{{{side} {match.start()} {match.group().hex()} {copy} {int(subslots)} {at} "
                              f"{data[at] if at >= 0 else 0}}}")
     return f"set ::pagecopy {{{' '.join(found)}}}\n" + msx.tcl("patches/pagecopy.tcl")

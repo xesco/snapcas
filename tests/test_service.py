@@ -925,6 +925,132 @@ class SubRom(unittest.TestCase):
         # under its own code, and the tape's entries were the ROM's.
         self.assertIsNone(self.restored.step, self.restored)
         self.assertEqual(memory_at_the_checks_end(self.restored, self.symbols["result"]), 1)
+        # t_fix must restore SLTTBL[3]'s page-0 bits to T0's subslot (2), not sub-ROM (0).
+        self.assertEqual(memory_at_the_checks_end(self.restored, 0xFCC8) & 3, 2)
+
+
+class TapeServiceEdgeCases(unittest.TestCase):
+    """Direct checks of tape.inc fixes: .pad after an empty 0-byte block,
+    CTRL+STOP during tapin.header in /M mode, and GRAPH rewind on tapion
+    with the motor already running in /M mode."""
+
+    def test_pad_ctrl_stop_and_tapion_graph_with_motor_on(self):
+        svc = support.service()
+        sy = support.symbols("service")
+        code = svc.parts["code"]
+        start = len(code)
+        seg = 8
+        out = os.path.join(WORK, "tape_edges.txt")
+        if os.path.exists(out):
+            os.remove(out)
+        # Put code segment in mapper segment 8, page 3 part at FCE1h, and run
+        # three short calls via a stub at C000h..C004h (CALL FCE4h/FCE1h; NOP).
+        # Case A tape: empty header right before side-1 padding (D_S1REAL = start+8, D_S1END = start+16).
+        tape_a = CAS_HEADER + bytes(8) + b"\x55" * 8
+        # Case B tape: header + data (D_S1REAL = start+64, D_S1END = start+72).
+        tape_b = CAS_HEADER + b"\x11" * 8
+        # Case C tape: header + filler + header (tapion from start+24 with GRAPH held rewinds to start+8).
+        tape_c = CAS_HEADER + b"\xAA" * 8 + b"\xBB" * 8 + CAS_HEADER + b"\xCC" * 8
+
+        script = f"""
+proc setup_tape {{tape_hex pos s1real s1end total mode stop_flag}} {{
+    debug write ioports 0xFC {seg}
+    set img [binary format H* {code.hex()}$tape_hex]
+    debug write_block memory 0x0000 $img
+    # D_POS..D_START are little-endian 24-bit values.
+    debug write_block memory {sy["D_POS"]} [binary format H* [format %02X%02X%02X [expr {{$pos & 0xFF}}] [expr {{($pos >> 8) & 0xFF}}] [expr {{($pos >> 16) & 0xFF}}]]]
+    debug write_block memory {sy["D_S1END"]} [binary format H* [format %02X%02X%02X [expr {{$s1end & 0xFF}}] [expr {{($s1end >> 8) & 0xFF}}] [expr {{($s1end >> 16) & 0xFF}}]]]
+    debug write_block memory {sy["D_TOTAL"]} [binary format H* [format %02X%02X%02X [expr {{$total & 0xFF}}] [expr {{($total >> 8) & 0xFF}}] [expr {{($total >> 16) & 0xFF}}]]]
+    debug write_block memory {sy["D_START"]} [binary format H* [format %02X%02X%02X [expr {{{start} & 0xFF}}] [expr {{({start} >> 8) & 0xFF}}] [expr {{({start} >> 16) & 0xFF}}]]]
+    debug write_block memory {sy["D_S1REAL"]} [binary format H* [format %02X%02X%02X [expr {{$s1real & 0xFF}}] [expr {{($s1real >> 8) & 0xFF}}] [expr {{($s1real >> 16) & 0xFF}}]]]
+    debug write memory {sy["D_SEGS"]} {seg}
+    debug write memory {sy["D_MODE"]} $mode
+    debug write memory {sy["D_FRAMES"]} 1
+    debug write memory {sy["D_TWO"]} 1
+    debug write memory {sy["D_SIDE"]} 0
+    debug write_block memory {sy["D_BORDER"]} [binary format s {sy["D_VDP7"]}]
+    debug write_block memory {sy["D_SCREEN"]} [binary format s {sy["D_VDP1"]}]
+    debug write memory {sy["E_STOP"]} $stop_flag
+    debug write ioports 0xFC $::dos0
+}}
+proc code_pos24 {{}} {{
+    debug write ioports 0xFD {seg}
+    binary scan [debug read_block memory [expr {{0x4000 + {sy["D_POS"]}}}] 3] cu* b
+    debug write ioports 0xFD $::dos1
+    expr {{[lindex $b 0] | ([lindex $b 1] << 8) | ([lindex $b 2] << 16)}}
+}}
+set ::stage 0
+set ::waits 0
+set ::side_a_calls 0
+set ::results {{}}
+debug set_bp {support.symbols("snapcas")["check_roms"]} $::snapcas {{safe {{
+    if {{$::stage != 0}} return
+    set ::dosslot [debug read memory {support.symbols("snapcas")["dos_slot"]}]
+    set ::dos0 [debug read memory {support.symbols("snapcas")["dos_seg0"]}]
+    set ::dos1 [debug read memory {support.symbols("snapcas")["dos_seg1"]}]
+    debug write_block memory {sy["E_ENTRY"]} [binary format H* {svc.parts["page3"].hex()}]
+    debug write memory {sy["E_SLOT"]} $::dosslot
+    debug write memory {sy["E_T0"]} $::dos0
+    debug write memory {sy["E_CODE"]} {seg}
+    debug write memory {sy["E_FC"]} $::dos0
+    # Stub at C000h: CALL E_TAPIN (FCE4h) or E_TAPION (FCE1h), return to C003h.
+    debug write_block memory 0xC000 [binary format H* CDE4FC00]
+    reg SP 0xC800
+    set ::stage 1
+    setup_tape {tape_a.hex()} {start} {start + 8} {start + 16} {start + 24} 0 0
+    reg PC 0xC000
+}}}}
+debug set_bp 0xC003 {{$::stage > 0}} {{safe {{
+    if {{$::stage == 1}} {{
+        lappend ::results "pad=[format %02X [expr {{([reg AF] >> 8) & 0xFF}}]],[expr {{[reg AF] & 1}}],[code_pos24]"
+        set ::stage 2
+        set ::waits 0
+        setup_tape {tape_b.hex()} {start} {start + 64} {start + 72} {start + 72} 1 0
+        reg PC 0xC000
+    }} elseif {{$::stage == 2}} {{
+        lappend ::results "stopc=[expr {{[reg AF] & 1}}],[code_pos24],$::waits"
+        keymatrixup 6 0x02; keymatrixup 7 0x10
+        set ::stage 3
+        set ::side_a_calls 0
+        debug write_block memory 0xC000 [binary format H* CDE1FC00]
+        # Manual mode stopped by TAPIOF (E_STOP=1, PPI port C bit 4=0) with GRAPH held:
+        # must rewind via wait once (not double-rewind through .auto).
+        debug write ioports 0xAA [expr {{[debug read ioports 0xAA] & ~0x10}}]
+        keymatrixdown 6 0x04
+        setup_tape {tape_c.hex()} {start + 24} {start + 64} {start + 72} {start + 72} 1 1
+        reg PC 0xC000
+    }} elseif {{$::stage == 3}} {{
+        keymatrixup 6 0x04
+        lappend ::results "graph=[code_pos24],$::side_a_calls"
+        set f [open {msx.tcl_word(out)} w]
+        puts $f [join $::results " "]
+        close $f
+        stop
+    }}
+}}}}
+debug set_bp {sy["tapin.header"]} {{$::stage == 2 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{
+    # Trigger CTRL+STOP after entering tapin.header so next_byte hits .stop_c.
+    debug write memory {sy["E_STOP"]} 1
+    keymatrixdown 6 0x02; keymatrixdown 7 0x10
+}}}}
+debug set_bp {sy["wait"]} {{$::stage == 2 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{
+    incr ::waits
+}}}}
+debug set_bp {sy["tapin.stop_c"]} {{$::stage == 2 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{
+    keymatrixup 6 0x02; keymatrixup 7 0x10
+}}}}
+debug set_bp {sy["side_a"]} {{$::stage == 3 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{
+    incr ::side_a_calls
+}}}}
+debug set_bp {sy["release"]} {{$::stage == 3 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{
+    keymatrixup 6 0x04
+}}}}
+"""
+        support.restorer_run(support.PHC28S, support.NEXTOR, os.path.join(WORK, "tape_edges"),
+                             {"E.SNP": support.synthetic_image((0, 0), [])}, ["SNAPCAS E"], script)
+        with open(out) as f:
+            got = f.read().strip()
+        self.assertEqual(got, f"pad=FF,0,{start + 16} stopc=1,{start},1 graph={start + 8},1")
 
 
 class SplitGuard(unittest.TestCase):

@@ -25,15 +25,24 @@ SX2_PARTS = {
 def atomic_write(path, data):
     tmp = f"{path}.{os.getpid()}.tmp"
     mode = "wb" if isinstance(data, (bytes, bytearray)) else "w"
-    with open(tmp, mode) as f:
-        f.write(data)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, mode) as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def build_mfr_flash(args):
     """Build an 8 MB MegaFlashROM SCC+ SD flash with Nextor at 700000h."""
     with open(args.rom, "rb") as f:
         rom = f.read()
+    if len(rom) > MFR_FLASH_SIZE - MFR_NEXTOR_OFFSET:
+        sys.exit(f"{args.rom}: ROM size {len(rom)} exceeds remaining flash space ({MFR_FLASH_SIZE - MFR_NEXTOR_OFFSET})")
     flash = bytearray(b"\xff" * MFR_FLASH_SIZE)
     flash[MFR_NEXTOR_OFFSET:MFR_NEXTOR_OFFSET + len(rom)] = rom
     got = hashlib.sha1(flash).hexdigest()
@@ -69,7 +78,10 @@ def build_sx2(args):
     model = font.sub(lambda m: m.group(1) + rom["kanjifont"], model)
 
     with open(args.ide) as f:
-        sunrise = re.search(r"(?s)<SunriseIDE .*?</SunriseIDE>", f.read()).group(0)
+        match = re.search(r"(?s)<SunriseIDE .*?</SunriseIDE>", f.read())
+    if not match:
+        sys.exit(f"{args.ide} does not contain a <SunriseIDE> block")
+    sunrise = match.group(0)
 
     first = model.index('<primary slot="0">')
     last = model.rindex("</primary>") + len("</primary>")

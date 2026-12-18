@@ -126,11 +126,20 @@ find_dos:
         ; jump table in HL, the primary mapper's size in A and its slot in B
         ; (MSX-DOS 2 Program Interface Specification, section 5.2).
         xor a
+        ld b,0FFh
+        ld hl,0
         ld de,0402h
         call EXTBIO
         ld (map_size),a
         ld a,b
         ld (map_slot),a
+        ld a,h
+        or l
+        ld de,t_onemapper
+        jp z,stop_name
+        ld a,(dos_slot)
+        cp b
+        jp nz,stop_name
         ld de,00h               ; ALL_SEG
         ld ix,all_seg
         call patch_jump
@@ -155,12 +164,6 @@ find_dos:
         add hl,de
         pop bc
         djnz .getp
-        ld a,(map_slot)
-        ld b,a
-        ld a,(dos_slot)
-        cp b
-        ld de,t_onemapper
-        jp nz,stop_name
         ret
 .dos1:
         ; MSX-DOS 1 has no mapper calls. The restorer takes DOS's segments
@@ -204,12 +207,16 @@ dos1_put_p2:
 ; is not, page 2's segment is lost, and the restorer stops. For each other
 ; page, with the page's segment selected in page 2, a byte that it changes at
 ; the page's first address through page 2 must change in the page too.
-DOS1_MARK equ 0A55Ah
 check_dos1:
         di
         ld hl,(8000h)
         push hl
-        ld hl,DOS1_MARK
+        ld a,h
+        cpl
+        ld h,a
+        ld a,l
+        cpl
+        ld l,a
         ld (8000h),hl
         ld a,(dos_seg2)
         out (0FEh),a
@@ -495,14 +502,33 @@ check_records:
         ld (t0_a8),a
         call first_record
 .record:
-        jr z,.checked
+        jp z,.checked
         ld a,(ix)
+        cp REC_MAPPER
+        jr c,.bad_image
+        cp REC_ZEROS+1
+        jr nc,.bad_image
         cp REC_SERVICE
         jr nz,.ram
-        ld (service),a
+        ld hl,service
+        inc (hl)
+        ld a,(hl)
+        cp SEGS_MAX+2
+        jr nc,.bad_image
         jr .next
+.bad_image:
+        ld de,t_notimage
+        jp stop_name
 .ram:
-        jr nc,.next             ; a VRAM block
+        jr c,.is_ram
+        ld a,(ix+1)             ; a VRAM block: 0 to 7 (16 KB to 128 KB)
+        cp 8
+        jr nc,.bad_image
+        jr .next
+.is_ram:
+        ld a,(ix+2)
+        cp 4
+        jr nc,.bad_image
         ld a,(ix+1)
         and 3
         ld e,a
@@ -552,8 +578,44 @@ check_records:
         jp nc,stop_name
 .next:
         call next_record
-        jr .record
+        jp .record
 .checked:
+        ld hl,(HDR+H_TAIL)
+        ld a,h
+        and 3Fh
+        ld h,a
+        ex de,hl
+        ld hl,DATA_SIZE-TAIL_SIZE
+        or a
+        sbc hl,de
+        jp c,.bad_image
+        ld a,(HDR+H_PLACES)
+        or a
+        jr z,.chk_t0
+        ld b,a
+        ld iy,(places_at)
+.chk_place:
+        ld a,(iy+2)
+        cp 40h
+        jp nc,.bad_image
+        ld de,PLACE_SIZE
+        add iy,de
+        djnz .chk_place
+.chk_t0:
+        ld a,(HDR+H_FLAGS)
+        and FLAG_T0
+        jr z,.chk_svc
+        ld a,(service)
+        or a
+        jp z,.bad_image
+        cp T_SEGS_MAX+2
+        jp nc,.bad_image
+        ld a,(HDR+H_BORROW)
+        cp 1
+        jr z,.chk_svc
+        cp 2
+        jp nz,.bad_image
+.chk_svc:
         ld a,(service)
         or a
         ret z

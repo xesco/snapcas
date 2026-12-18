@@ -24,11 +24,13 @@ proc subpoke_start {} {
     if {![expanded $ps]} return
     set ss [expr {([subslot_reg $ps] >> 6) & 3}]
     if {$ss == 2} return
-    set rom [expr {$ps == ([exptbl 0] & 3)}]
+    set rom_id [exptbl 0]
+    set rom [expr {$ps == ($rom_id & 3)}]
+    set rom_sub [expr {($rom_id & 0x80) ? (($rom_id >> 2) & 3) : 0}]
     set lines [lmap form $::subpoke {
         lassign $form side offset kind value
         patch_line $side $offset [subpoke_bytes $kind $value] \
-            [subpoke_bytes $kind [expr {$ss * ($rom ? 0x50 : ($value == 0xAA ? 0x55 : 0x54))}]]
+            [subpoke_bytes $kind [expr {$rom ? ($rom_sub * 0x05 + $ss * 0x50) : ($ss * ($value == 0xAA ? 0x55 : 0x54))}]]
     }]
     stop_with_patch $lines "the tape's BASIC program selects subslot 2 with a POKE to FFFFh: patched to the RAM's subslot"
 }

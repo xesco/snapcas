@@ -22,12 +22,15 @@ PAGE1 = bytes.fromhex("26 40 3A C2 FC")
 PAGE1_NEW = bytes.fromhex("26 40 3A C1 FC")
 
 
-def places(data):
+def places(data, allow_page1=None):
     """The offsets in data of the forms, as (offset, old, new): the subslot
-    writes, and the page 1 selections when data holds a subslot write."""
+    writes, and the page 1 selections when data (or either side, when
+    allow_page1 is given) holds a subslot write."""
+    if allow_page1 is None:
+        allow_page1 = SUBSLOT in data
     found = []
     for old, new, only_with_copy in ((SUBSLOT, SUBSLOT_NEW, False), (PAGE1, PAGE1_NEW, True)):
-        if only_with_copy and SUBSLOT not in data:
+        if only_with_copy and not allow_page1:
             continue
         at = data.find(old)
         while at >= 0:
@@ -46,6 +49,7 @@ def tcl(side1, side2):
     """The kind's Tcl for the capture: each form in the tape files, as {side
     offset old new} with the bytes as numbers, as enaslt.tcl's setting, and
     enaslt.tcl."""
+    has_subslot = SUBSLOT in side1 or SUBSLOT in side2
     found = [f"{{{side} {offset} {msx.tcl_bytes(old)} {msx.tcl_bytes(new)}}}"
-             for side, data in ((1, side1), (2, side2)) for offset, old, new in places(data)]
+             for side, data in ((1, side1), (2, side2)) for offset, old, new in places(data, has_subslot)]
     return f"set ::enaslt {{{' '.join(found)}}}\n" + msx.tcl("patches/enaslt.tcl")

@@ -15,15 +15,15 @@ Patchers run at two points:
 | Module | Runs at | Pattern matched | What it fixes |
 |---|---|---|---|
 | `slots.py` / `slots.tcl` | Capture + Build | `LD A,n / OUT (0A8h),A` (`3E nn D3 A8`) and `LD A,n / CALL 013Bh` (`3E nn CD 3B 01`) | Replaces empty primary-slot fields in `n` using `slots.txt`. Skips `3E` after `3A` (`LD A,(nn)`) during capture and any operand-ambiguous `3E` during build scan. |
-| `ramsearch.py` / `ramsearch.tcl` | Capture + Build | Page-3 RAM search loops writing `OUT (0A8h),A` that deselect page 3 itself | Keeps page 3 mapped to its own RAM slot so the loader does not cut off its own code (fixes ~70 Opera Soft and similar tapes). |
+| `ramsearch.py` / `ramsearch.tcl` | Capture | Page-3 RAM search loops writing `OUT (0A8h),A` that deselect page 3 itself | Keeps page 3 mapped to its own RAM slot so the loader does not cut off its own code (fixes ~70 Opera Soft and similar tapes). |
 | `pagecopy.py` / `pagecopy.tcl` | Capture | Loaders copying page 2/3 primary slot bits into pages 0–1 (`BIT 7/6`, `AND F0h` + shifts) | Rewrites the copy to select the machine's actual RAM slot in pages 0–1 (Level 9, CasLink3, Engesoft, Super MSX), preserving Level 9's 8-bit block sum. |
 | `searchslot.py` / `searchslot.tcl` | Capture | Dinamic's `slots` routine copying page 2's slot into page 1 beside its RAM-search result | Aligns the copied slot with the slot the search actually found (31 tapes). |
 | `enaslt.py` / `enaslt.tcl` | Capture | Loader copies of `ENASLT` using `AND B` instead of `AND H`, and restoring BASIC via `EXPTBL[1]` | Fixes `AND B` → `AND H` (preventing subslot wipe when `B = 00h`) and restores main ROM's actual slot (14 tapes: *Arkos*, *Satan*, *Made in Spain*, etc.). |
-| `irqslot.py` / `irqslot.tcl` | Capture | Aventuras AD's interrupt handler writing a saved `A8h` copy during MSX2 sub-ROM calls | Guards the slot write so sub-ROM calls are not corrupted (13 games). |
+| `irqslot.py` / `irqslot.tcl` | Capture | Aventuras AD's interrupt handler writing a saved `A8h` copy during MSX2 sub-ROM calls | Replaces `LD A,(copy)` with `IN A,(0A8h) / NOP` so it reads the live slot register instead of restoring a stale copy (13 games). |
 | `subpoke.py` / `subpoke.tcl` | Capture | BASIC `POKE &HFFFF,&HAA` or `POKE -1,170` hardcoding MSX2 subslot 2 | Rewrites the value to the machine's actual RAM subslot (`50h` when RAM shares slot 0 with main ROM so BASIC remains mapped; 83+ games). |
 | `hookfill.py` / `hookfill.tcl` | Capture | Loaders filling `FD9Ah`–`FFF6h` with `C9h` (`RET`) on MSX2/MSX2+ | Caps the fill at `FFC9h` so MSX2 VDP register copies `RG8SAV`–`RG23SAV` (`FFE7h`–`FFF6h`) stay intact (32 games). |
 | `tramp.py` / `tramp.tcl` | Capture + Build | Spanish `FC9Ah` tape trampoline selecting BIOS in page 0 via `A8h` alone (220 games: Opera Soft, Topo Soft, Dro Soft) | On machines where RAM shares slot 0 with main ROM (`sx2-extramapper-mcp`), rewrites the trampoline to switch slot 0's subslot register (restoring the caller's original subslot and preserving block XOR checksums). During build, `tramp.serve` / `serve_live` retargets its tape call to the tape service's actual entry page (including moved parts such as `FFE1h`). |
-| `tapecode.py` | Build | Direct `CALL`/`JP` to BIOS tape entries `00E1h`–`00F3h` and `00E1h`–`00F3h` addresses in RAM/unread blocks | Rewrites calls to the tape service's page 3 entries (`xxE1h`–`xxF3h`) and flags custom PSG port `A2h` cassette readers in `scan.txt`. |
+| `tapecode.py` | Build | Direct `CALL` to `00E1h`/`00E4h`/`00E7h`/`00F3h`, `LD HL,00E1h/00E4h; CALL`, and `TAPION` stubs in RAM/unread blocks | Rewrites calls to the tape service's page 3 entries (`xxE1h`–`xxF3h`) and flags custom PSG port `A2h` cassette readers in `scan.txt`. |
 | `t0stub.py` | Build | `TAPION` stubs computing `AND H / LD L,A` to select slot 0 before calling `00E1h` in `T0` mode | Replaces the pair with `LD L,nn` and emits an image `place` entry so `SNAPCAS.COM` writes DOS's mapper slot into page 0 at restore time. |
 
 ## Slot patches
@@ -37,6 +37,6 @@ When a loader writes to port `A8h` or calls `WSLREG` (`013Bh`), each 2-bit field
 
 `tools/patches/__init__.py` collects all active capture patchers for the target machine:
 1. `capture.py` injects each patcher's `.tcl` watchpoint into `capture.tcl` before starting the load.
-2. When a watchpoint triggers, `capture.tcl` pauses and writes the event details (PC, instruction bytes, registers, active slot) to the capture log/IPC channel.
-3. The Python patcher locates every matching copy of the instruction sequence in `side1.cas`, computes the replacement bytes (updating any 8-bit sum or XOR block checksum), appends the `patch side1:...` lines to `snap/patches.txt`, and re-runs the capture from a clean boot on the patched tape.
+2. When a watchpoint triggers, `capture.tcl` writes the resulting `patch side1:...` lines directly to `snap/newpatch.txt` and exits `openMSX`.
+3. `capture.py` reads `snap/newpatch.txt`, appends the patches, and re-runs the capture from a clean boot on the patched tape (recording all applied patches in `snap/patches.txt`).
 4. Any write that no patcher recognizes is logged once per `(PC, value)` in `snap/log.txt` as `for a patch line` so a contributor can add a manual patch to the game file.

@@ -113,7 +113,7 @@ proc start_check {} {
     # The slot register alone can match DOS's own, so the breakpoint also
     # needs the jump to the snapshot's program counter.
     set pc [want pc]
-    debug set_bp $jp "(\[debug read ioports 0xA8\] & $::p0mask) == ([want a8] & $::p0mask) && [holds [expr {$jp + 1}] [list [expr {$pc & 0xFF}] [expr {$pc >> 8}]]]" {safe at_tail}
+    debug set_bp $jp "(\[debug read ioports 0xA8\] & $::p0mask) == ([want a8] & $::p0mask) && [holds $jp [list 0xC3 [expr {$pc & 0xFF}] [expr {$pc >> 8}]]]" {safe at_tail}
     later $::C(restore) {
         if {$::run(phase) eq "restore"} {
             note "the tail's jump did not run within $::C(restore) seconds"
@@ -138,7 +138,8 @@ proc at_start {} {
 proc seed_resident {} {
     if {![llength $::C(resident)]} return
     lassign $::C(resident) slot address
-    set device [lindex [machine_info slot [expr {$slot & 3}] [expr {($slot >> 2) & 3}] [expr {$address >> 14}]] 0]
+    set ss [expr {($slot & 0x80) ? (($slot >> 2) & 3) : "X"}]
+    set device [lindex [machine_info slot [expr {$slot & 3}] $ss [expr {$address >> 14}]] 0]
     set size [debug size $device]
     for {set at [expr {$address & 0x3FFF}]} {$at < $size} {incr at 0x4000} {
         set a $at
@@ -163,7 +164,12 @@ proc at_stop {} {
 proc at_tail {} {
     if {$::run(phase) ne "restore"} return
     set ::run(phase) play
-    if {[catch compare e]} { note "check: $e" }
+    if {[catch compare e]} {
+        note "check: $e"
+        write_report
+        stop
+        return
+    }
     write_report
     set ::point 2
     set ::n 0
@@ -240,9 +246,15 @@ proc watch_rescode {} {
         debug set_watchpoint write_mem $::C(resstack) {} {safe resstack_write}
     }
 }
+proc p3_selected {} {
+    set ps [expr {([want a8] >> 6) & 3}]
+    if {([debug read ioports 0xA8] >> 6) != $ps} { return 0 }
+    if {$::K(sub$ps) ne "-" && ([subslot_reg $ps] >> 6) != ([want sub$ps] >> 6)} { return 0 }
+    return 1
+}
 proc in_page3 {} {
     lassign $::C(rescode) first last segment
-    if {([debug read ioports 0xA8] >> 6) != ([want a8] >> 6)} { return 0 }
+    if {![p3_selected]} { return 0 }
     expr {$segment < 0 || [debug read {MSX Memory Mapper I/O} 3] == $segment}
 }
 proc rescode_write {} {
@@ -373,7 +385,10 @@ set ::part_writes {}
 proc in_service_segment {} {
     if {![page0_selects $::dosslot subslot_reg]} { return 0 }
     set fc [debug read {MSX Memory Mapper I/O} 0]
-    expr {$fc != [want fc] || $fc == [debug read memory [lindex $::C(part) 2]]}
+    set e_code [lindex $::C(part) 2]
+    set t0 [debug read memory [expr {$e_code - 1}]]
+    set code [debug read memory $e_code]
+    expr {$fc == $t0 || $fc == $code}
 }
 # Whether the tape is at its end: at most 7 bytes, a block's padding, between
 # the tape position and the tape's end in the code segment, whose number E_CODE
@@ -384,6 +399,7 @@ proc in_service_segment {} {
 # start at once (src/tape.inc, wrap), so its position says nothing: the two
 # breakpoints of watch_part note that end instead.
 proc tape_read {} {
+    if {[llength $::C(cpos)] == 0} { return 0 }
     set code [debug read memory [lindex $::C(part) 2]]
     lassign [slot_parts $::dosslot] ps ss
     set fd [debug read {MSX Memory Mapper I/O} 1]
@@ -434,7 +450,7 @@ proc part_write {} {
         lassign $::C(sub0) sfirst slast
         if {$pc >= $sfirst && $pc <= $slast} return
     }
-    if {([debug read ioports 0xA8] >> 6) != ([want a8] >> 6)} return
+    if {![p3_selected]} return
     if {$segment >= 0 && [debug read {MSX Memory Mapper I/O} 3] != $segment} return
     if {$pc < 0x4000 && [in_service_segment]} return
     if {$::tape_ended || [tape_read]} return
@@ -489,13 +505,19 @@ proc compare {} {
     if {[llength $paths] != $::C(pages)} {
         note "the check found [llength $paths] of the snapshot's $::C(pages) RAM pages"
     }
+    set p3ps [expr {([want a8] >> 6) & 3}]
+    set p3ss [expr {$::K(sub$p3ps) eq "-" ? "x" : (([want sub$p3ps] >> 6) & 3)}]
+    set tpage [expr {$::tail(at) >> 14}]
+    set tps [expr {([want a8] >> (2 * $tpage)) & 3}]
+    set tss [expr {$::K(sub$tps) eq "-" ? "x" : (([want sub$tps] >> (2 * $tpage)) & 3)}]
     set p3seg ""; set tailseg ""
     foreach path $paths {
         lassign [split [file rootname [file tail $path]] -] ps ss page seg
         if {$seg eq "x"} continue
-        if {$page == 3} { set p3seg "$ps-$ss-$seg" }
-        if {$page == ($::tail(at) >> 14)} { set tailseg "$ps-$ss-$seg" }
+        if {$page == 3 && $ps == $p3ps && $ss eq $p3ss} { set p3seg "$ps-$ss-$seg" }
+        if {$page == $tpage && $ps == $tps && $ss eq $tss} { set tailseg "$ps-$ss-$seg" }
     }
+    set skip_free [expr {$::C(service) || [llength $::C(rescode)] || [rescalls]}]
     foreach path $paths {
         lassign [split [file rootname [file tail $path]] -] ps ss page seg
         set f [open $path rb]
@@ -503,11 +525,12 @@ proc compare {} {
         close $f
         set have [with_slot $ps $ss $page { read_page $page }]
         set base [expr {$page * 0x4000}]
-        set as3 [expr {$page == 3 || ($seg ne "x" && "$ps-$ss-$seg" eq $p3seg)}]
-        set astail [expr {$page == ($::tail(at) >> 14) || ($seg ne "x" && "$ps-$ss-$seg" eq $tailseg)}]
+        set as3 [expr {($page == 3 && $ps == $p3ps && $ss eq $p3ss) || ($seg ne "x" && "$ps-$ss-$seg" eq $p3seg)}]
+        set astail [expr {($page == $tpage && $ps == $tps && $ss eq $tss) || ($seg ne "x" && "$ps-$ss-$seg" eq $tailseg)}]
         set skip {}
         if {$astail} { lappend skip [expr {$::tail(at) & 0x3FFF}] [expr {($::tail(at) & 0x3FFF) + $::tail(last)}] }
-        foreach {from to} [concat $::C(free) $::C(moved)] {
+        set free_ranges [expr {$skip_free ? [concat $::C(free) $::C(moved)] : $::C(moved)}]
+        foreach {from to} $free_ranges {
             if {$as3} { lappend skip [expr {$from - 0xC000}] [expr {$to - 0xC000}] }
         }
         if {$as3 && $::C(service)} { lappend skip [expr {0xFCC5 - 0xC000}] [expr {0xFCC8 - 0xC000}] }
@@ -545,7 +568,7 @@ proc state_mask {name} {
             }
             if {$ps != ($::dosslot & 3)} { return $res }
             set wpage [expr {[debug read memory [expr {$::tail(at) + $::tail(port)}]] - 0xFC}]
-            set mask $::p0mask
+            set mask [expr {$::p0mask & $res}]
             if {(([want a8] >> (2 * $wpage)) & 3) != $ps} { set mask [expr {$mask & ~(3 << (2 * $wpage))}] }
             return $mask
         }
@@ -567,7 +590,9 @@ proc has_mapper {} { expr {"MSX Memory Mapper I/O" in [debug list]} }
 proc first_difference {a b {skip {}}} {
     binary scan $a cu* la
     binary scan $b cu* lb
-    set n [llength $la]
+    set na [llength $la]
+    set nb [llength $lb]
+    set n [expr {$na < $nb ? $na : $nb}]
     for {set i 0} {$i < $n} {incr i} {
         if {[lindex $la $i] != [lindex $lb $i]} {
             set skipped 0
@@ -575,5 +600,6 @@ proc first_difference {a b {skip {}}} {
             if {!$skipped} { return $i }
         }
     }
+    if {$na != $nb} { return $n }
     return -1
 }

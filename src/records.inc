@@ -261,6 +261,7 @@ vram_block:
         ld a,1
         ld (vram_written),a
         di
+        in a,(99h)              ; reset VDP address/register latch
         ; DOS's register 1 with bit 7 from the snapshot's, so that the VDP maps
         ; VRAM as the game does: bit 7 chooses a TMS9918's 4 KB or 16 KB
         ; mapping (TMS9918A data book, register 1). DOS's bit 5 keeps the
@@ -304,6 +305,8 @@ vram_block:
 read_this:
         call read_record
         ret z
+        ld a,(dos_seg2)
+        call select_p2
         call text_screen
         ld de,t_read
         jp stop_name
@@ -426,8 +429,8 @@ fill:
         ld a,(iy)
         cp c
         jr nz,.next
-        ld e,(iy+1)
         ld d,(iy+2)
+        ld e,(iy+1)
         push hl
         add hl,de
         ld a,(t0_a8)

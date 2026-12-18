@@ -179,6 +179,10 @@ set ::S(s1len) 208
 set ::st(pos) 208; next_header
 result pos_without_block $::st(pos)
 set ::S(headers2) {208 400}
+set ::st(side2in) 0
+set ::st(pos) 208; next_header
+result pos_before_side2 $::st(pos)
+set ::st(side2in) 1
 set ::st(pos) 208; next_header
 result pos_with_block $::st(pos)
 
@@ -229,6 +233,76 @@ set loader [expr {[llength $::run(decisions)] - $decisions}]
 reg sp 0xFFFE; on_ffff 0x39; on_ffff 0x00
 result stack_at_ffff "$loader [expr {[llength $::run(decisions)] - $decisions}] [regexp {the game's stack reaches FFFFh, the subslot register of slot 3} [lindex $::run(decisions) end]]"
 reg sp $sp
+
+# Phase-lifetime guards, pagecopy subslots skip, subpoke non-zero rom_sub, and poll lastkey delay.
+set ::st(on_seen) 0; set ::run(since) ""
+set ::run(phase) wait
+set wt_ran 0
+rename turn_over _real_turn_over
+proc turn_over {} { incr ::wt_ran }
+watch_turn
+rename note_motor _real_note_motor
+proc note_motor {} { incr ::wt_ran }
+run_after_cload
+rename turn_over {}; rename _real_turn_over turn_over
+rename note_motor {}; rename _real_note_motor note_motor
+result phase_guards $wt_ran
+
+set ::st(a8) 0x8C
+set ::st(sub0) -1; set ::st(sub1) -1; set ::st(sub2) 0x55; set ::st(sub3) -1
+set ::ram(0) {2}; set ::ram(1) {2}; set ::ram(2) {2}; set ::ram(3) {2}
+set ::slots(0) {0 2}; set ::slots(1) {0 2}; set ::slots(2) {0 2}; set ::slots(3) {0 2}
+set ::pagecopy {{1 0 e6f0470f0f0f0fe60fb0 23 1 -1 0}}
+file delete -force [file join $::S(snap) newpatch.txt]
+pagecopy_start
+result pagecopy_subslots_skip [file exists [file join $::S(snap) newpatch.txt]]
+
+set ::subpoke {{1 21 H 170}}
+set has_exptbl [info exists ::exptbl]
+if {$has_exptbl} { set saved_exptbl $::exptbl }
+set saved_a8 [debug read ioports 0xA8]
+set ::exptbl {0x84 0 0 0}
+rename expanded _real_expanded
+rename subslot_reg _real_subslot_reg
+proc expanded {ps} { return 1 }
+proc subslot_reg {ps} { return 0x50 }
+debug write ioports 0xA8 [expr {$saved_a8 & 0x3F}]
+set ::subpoke_patched {}
+rename stop_with_patch _real_swp
+proc stop_with_patch {lines msg} { set ::subpoke_patched $lines }
+subpoke_start
+rename stop_with_patch {}; rename _real_swp stop_with_patch
+rename expanded {}; rename _real_expanded expanded
+rename subslot_reg {}; rename _real_subslot_reg subslot_reg
+debug write ioports 0xA8 $saved_a8
+if {$has_exptbl} { set ::exptbl $saved_exptbl } else { unset ::exptbl }
+result subpoke_rom_sub [lindex $::subpoke_patched 0]
+
+set ::S(cload) 0; set ::S(lastkey) 10
+set ::run(saved) 0; set ::run(since) 0
+set ::poll_saved 0
+rename tick _real_tick; proc tick {s} {}
+rename note_motor _real_note_motor; proc note_motor {} {}
+rename turn_over _real_turn_over; proc turn_over {} {}
+rename motor_on _real_motor_on; proc motor_on {} { return 0 }
+rename moment_save _real_msave; proc moment_save {n} { incr ::poll_saved }
+rename later _real_later; proc later {s b} {}
+rename now _real_now; proc now {} { return 5 }
+rename since_load _real_since; proc since_load {} { return 5 }
+poll
+set before_key $::poll_saved
+proc now {} { return 12 }
+proc since_load {} { return 12 }
+poll
+rename tick {}; rename _real_tick tick
+rename note_motor {}; rename _real_note_motor note_motor
+rename turn_over {}; rename _real_turn_over turn_over
+rename motor_on {}; rename _real_motor_on motor_on
+rename moment_save {}; rename _real_msave moment_save
+rename later {}; rename _real_later later
+rename now {}; rename _real_now now
+rename since_load {}; rename _real_since since_load
+result poll_wait_after_lastkey "$before_key $::poll_saved"
 debug write ioports 0xA8 $a8
 set ::st(sub3) -1
 set ::run(decisions) {}
@@ -474,6 +548,7 @@ class Procedures(unittest.TestCase):
 
     def test_side_2_without_a_standard_block_starts_at_its_start(self):
         self.assertEqual(self.results["pos_without_block"], "208")
+        self.assertEqual(self.results["pos_before_side2"], "208")
         self.assertEqual(self.results["pos_with_block"], "216")
 
     def test_a_tapin_at_a_header_goes_past_it_as_the_tape_services_does(self):
@@ -535,6 +610,10 @@ class Procedures(unittest.TestCase):
 
     def test_a_push_that_writes_ffffh_in_an_expanded_slot_is_logged_once(self):
         self.assertEqual(self.results["stack_at_ffff"], "0 1 1")
+        self.assertEqual(self.results["phase_guards"], "0")
+        self.assertEqual(self.results["pagecopy_subslots_skip"], "0")
+        self.assertEqual(self.results["subpoke_rom_sub"], "patch side1:15 41 41 > 35 35")
+        self.assertEqual(self.results["poll_wait_after_lastkey"], "0 1")
 
     def test_an_msx1_keeps_the_handlers_bytes(self):
         self.assertEqual(self.results["irqslot_msx1"], "0")

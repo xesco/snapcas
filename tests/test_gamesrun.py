@@ -360,6 +360,31 @@ class Run(unittest.TestCase):
             self.run_games("--full")
         self.assertEqual(self.reused, [])
 
+    def test_inputs_hash_ignores_subdirectories(self):
+        os.makedirs(os.path.join(self.games, "ALPHA", "notes"), exist_ok=True)
+        self.assertTrue(games.inputs_hash(MACHINE, "ALPHA", self.tools))
+
+    def test_capture_input_error_is_not_retried_and_retry_clears_snapshot_hash(self):
+        # Capture status 1 is an input error, so retry_variants must skip it.
+        self.results["ALPHA"] = pipeline.Result("capture", 1, "bad tape", False, None, None)
+        self.results["BETA"] = failed(REBOOT)
+        self.variants = ["v1"]
+        mark = games.snapshot_hash_path(MACHINE, "BETA")
+        os.makedirs(os.path.dirname(mark), exist_ok=True)
+        with open(mark, "w") as f:
+            f.write("old-hash\n")
+        seen = {}
+        real_run_game = games.run_game
+
+        def fake_run_game(machine, name, dos, variants=False, skip_capture=False):
+            if variants:
+                seen[name] = os.path.exists(mark)
+            return real_run_game(machine, name, dos, variants, skip_capture)
+
+        with mock.patch.object(games, "run_game", side_effect=fake_run_game):
+            self.run_games()
+        self.assertEqual(seen, {"BETA": False})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -184,7 +184,8 @@ proc on_a8 {value} {
 # The tape position goes past the next header at or after it, as TAPION's
 # does.
 proc next_header {} {
-    foreach h [concat $::S(headers) $::S(headers2)] {
+    set headers [expr {[info exists ::st(side2in)] && $::st(side2in) ? [concat $::S(headers) $::S(headers2)] : $::S(headers)}]
+    foreach h $headers {
         if {$h >= $::st(pos)} { set ::st(pos) [expr {$h + 8}]; return }
     }
 }
@@ -205,7 +206,7 @@ proc on_tapion {} {
 # into the next block without a TAPION call.
 proc on_tapin {} {
     incr ::st(tapin)
-    if {$::st(pos) in $::S(headers) || $::st(pos) in $::S(headers2)} { incr ::st(pos) 8 }
+    if {$::st(pos) in $::S(headers) || ([info exists ::st(side2in)] && $::st(side2in) && $::st(pos) in $::S(headers2))} { incr ::st(pos) 8 }
     incr ::st(pos)
 }
 # Side 2 goes in, at its start in the tape service's tape.
@@ -368,7 +369,11 @@ proc step5 {} {
 }
 
 # With snapshot at, side 2 still goes in when side 1 runs out.
-proc watch_turn {} { turn_over; later 0.1 watch_turn }
+proc watch_turn {} {
+    if {$::run(phase) ne "load"} return
+    turn_over
+    later 0.1 watch_turn
+}
 
 # After CLOAD, the program runs when the capture types RUN, once.
 proc type_run {} {
@@ -380,8 +385,9 @@ proc type_run {} {
 # With snapshot at, no wait decides anything, but a CLOAD still needs its RUN:
 # typed as poll types it, when the motor has run and stopped for 1 second.
 proc run_after_cload {} {
+    if {$::run(phase) ne "load"} return
     note_motor
-    if {[motor_on]} {
+    if {[motor_on] && ![at_end]} {
         set ::st(on_seen) 1
         set ::run(since) ""
     } elseif {$::st(on_seen)} {
@@ -415,12 +421,12 @@ proc poll {} {
         if {$::S(cload) && !$::st(ran) && $::st(on_seen) && $off >= 1} {
             type_run
             set ::run(since) ""
-        } elseif {!$::run(saved) && $off >= 1} {
+        } elseif {!$::run(saved) && $off >= 1 && [since_load] >= $::S(lastkey)} {
             moment_save wait
             set ::run(saved) 1
             # The last TAPION entry as at this moment, for a rewind to it.
             if {[moment_saved tapion]} { moment_copy tapion wait-tapion } else { moment_forget wait-tapion }
-        } elseif {$off >= 30 && [since_load] >= $::S(lastkey)} {
+        } elseif {$::run(saved) && $off >= 30 && [since_load] >= $::S(lastkey)} {
             wait_ended
             return
         }
@@ -441,10 +447,10 @@ proc wait_ended {} {
     decide "load stopped at tape position $::st(pos), the cassette player at [format %.1f [cassetteplayer getpos]] of [format %.1f [cassetteplayer getlength]] seconds, screen: [screen_lines]"
     if {[side1_read]} { step6; return }
     set ::run(trying) $::S(tries)
-    try_next
+    try_next 0
 }
-proc try_next {} {
-    rewind
+proc try_next {{do_rewind 1}} {
+    if {$do_rewind} { rewind }
     if {[llength $::run(trying)] == 0} {
         set ::run(phase) load
         decide "no key continues the load"
@@ -504,7 +510,7 @@ proc step6 {} {
         set handler 0x0038
     }
     set ::run(accepted) 0
-    set ::run(irq_probe) [debug probe set_bp z80.acceptIRQ {} {set ::run(accepted) 1}]
+    set ::run(irq_probe) [debug probe set_bp z80.acceptIRQ {} {set ::run(accepted) 1; later 0.001 {set ::run(accepted) 0}}]
     set ::run(irq_bp) [debug set_bp $handler {$::run(accepted)} {safe at_handler}]
     later 1 fallback
 }

@@ -94,6 +94,40 @@ class Download(unittest.TestCase):
         with self.assertRaisesRegex(download.DownloadError, "has no url line. Put the file whose SHA-1 is"):
             download.tapes(game, self.tapes, log=lambda text: None)
 
+    def test_temp_files_are_cleaned_up_on_write_failure(self):
+        import argparse
+        import fetch
+        import firmware
+        import msx
+
+        folder = support.temp(self)
+        target = os.path.join(folder, "out.bin")
+        with mock.patch("os.replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                fetch.save(target, b"abc")
+            with self.assertRaises(OSError):
+                firmware.atomic_write(target, b"abc")
+        self.assertEqual(os.listdir(folder), [])
+        rom = os.path.join(folder, "big.rom")
+        with open(rom, "wb") as f:
+            f.write(bytes(firmware.MFR_FLASH_SIZE - firmware.MFR_NEXTOR_OFFSET + 1))
+        with self.assertRaises(SystemExit):
+            firmware.build_mfr_flash(argparse.Namespace(rom=rom, sha1="0" * 40, out=target))
+        disk = os.path.join(folder, "disk.dsk")
+        with open(disk + ".txt", "w") as f:
+            f.write("leftover")
+        with mock.patch.object(msx, "run", side_effect=msx.MachineError("boom")):
+            with self.assertRaises(msx.DiskError):
+                msx.make_disk(disk, [])
+        self.assertFalse(os.path.exists(disk + ".txt"))
+
+    def test_download_tapes_cleans_up_tmp_on_replace_failure(self):
+        game = self.two_sides()
+        with mock.patch("os.replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                download.tapes(game, self.tapes, log=lambda text: None)
+        self.assertEqual(os.listdir(self.tapes), [])
+
 
 if __name__ == "__main__":
     unittest.main()

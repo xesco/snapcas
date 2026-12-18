@@ -148,7 +148,9 @@ class ResidentMixin:
         service = self.service
         if length == 0:
             return True
-        if at + length > 0x10000:
+        if at + length > 0xFFFF:
+            return False
+        if self.hook is not None and at < H_KEYI + len(EMPTY_HOOK) and at + length > H_KEYI:
             return False
         if self.mode.service:
             if at == self.game.rescode:
@@ -156,7 +158,7 @@ class ResidentMixin:
                     return False
             elif service.moved or at + length > service["E_ENTRY"]:
                 return False
-        if at == CALL_AT and length > CALL_ROOM:
+        if at == CALL_AT and at != self.game.rescode and length > CALL_ROOM:
             return False
         first = at & 0x3FFF
         allowed = (0, 0xC9) if (at == self.game.rescode and BIOS_HOOKS[0] <= at
@@ -177,8 +179,8 @@ class ResidentMixin:
         self.program = resident
         if game.rescall == "no":
             return "off", []
-        if game.rescall is not None and self.mode.service and self.mode.t0:
-            raise BuildError("the game file's rescall cannot go with the tape service without a part in page 3")
+        if (game.rescall is not None or game.rescode is not None) and self.mode.service and self.mode.t0:
+            raise BuildError("the game file's rescall/rescode cannot go with the tape service without a part in page 3")
         if isinstance(game.resstack, int) and self.mode.service:
             raise BuildError("the game file's resstack goes only with an image without the tape service, whose "
                              "call has its stack in page 3")
@@ -299,8 +301,10 @@ class ResidentMixin:
         the tail (or unused C9h BIOS hooks for an explicit resstack)."""
         service, game, (code_first, code_last) = self.service, self.game, self.code_span
         taken = [self.code_span, (self.tail.address, self.tail.address + TAIL_SIZE - 1)]
+        if self.hook is not None:
+            taken.append((H_KEYI, H_KEYI + len(EMPTY_HOOK) - 1))
 
-        def free(first, low=0xC000, high=0xFFFF, allow_ret=False):
+        def free(first, low=0xC000, high=0xFFFE, allow_ret=False):
             last = first + size - 1
             allowed = (0, 0xC9) if (allow_ret and BIOS_HOOKS[0] <= first and last <= BIOS_HOOKS[1]) else (0,)
             return (low <= first and last <= high
@@ -346,6 +350,8 @@ class ResidentMixin:
             if page0 is None or page0.data[0x38] != 0xC3:
                 return None
             places = [0x39, 0x3A]
+        if 0xFFFF in places:
+            return None
         pages = [snapshot.selected_ram(at >> 14) for at in places]
         if None in pages:
             return None
@@ -368,8 +374,8 @@ class ResidentMixin:
         the call part."""
         service = self.service
         page = resident.address >> 14
-        if page not in (1, 2):
-            raise BuildError(f"the resident program's entry {resident.address:04X}h is not in page 1 or 2")
+        if page not in (1, 2) or (resident.address & 0x3FFF) == 0x3FFF:
+            raise BuildError(f"the resident program's entry {resident.address:04X}h must be in page 1 or 2 below the page end")
         def at(field):
             return service[f"{name}.{field}"] - base
         if f"{name}.page" in service.symbols:
@@ -387,8 +393,8 @@ class ResidentMixin:
         the call part."""
         service = self.service
         page = resident.address >> 14
-        if page not in (1, 2):
-            raise BuildError(f"the resident program's entry {resident.address:04X}h is not in page 1 or 2")
+        if page not in (1, 2) or (resident.address & 0x3FFF) == 0x3FFF:
+            raise BuildError(f"the resident program's entry {resident.address:04X}h must be in page 1 or 2 below the page end")
         base = service[name]
         def at(field):
             return service[f"{name}.{field}"] - base

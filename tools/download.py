@@ -89,7 +89,15 @@ def tapes(game, folder, log=say):
         log(f"download  {urllib.parse.unquote(url.rsplit('/', 1)[1])} from {url.split('/')[2]}")
         source, content = member(fetch(url), want, url)
         os.makedirs(folder, exist_ok=True)
-        with open(path + ".tmp", "wb") as f:
-            f.write(content)
-        os.replace(path + ".tmp", path)
+        tmp = path + ".tmp"
+        try:
+            with open(tmp, "wb") as f:
+                f.write(content)
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
         log(f"copy      {source} to {shown(path)}, sha1 ok")

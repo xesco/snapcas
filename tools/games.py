@@ -168,7 +168,9 @@ def inputs_hash(machine, name, tools):
     h = hashlib.sha1(tools.encode())
     folder = os.path.join(GAMES, name)
     for f in sorted(os.listdir(folder)):
-        file_hash(h, os.path.join(folder, f))
+        p = os.path.join(folder, f)
+        if os.path.isfile(p):
+            file_hash(h, p)
     try:
         game = gamefile.read_game(folder, machine)
     except gamefile.GameFileError:
@@ -280,6 +282,7 @@ def load_games(machine, names):
 
 def run_batch(pool, machine, dos, todo, reuse, hashes, cap_hashes, path, results, kept):
     """Runs every game in todo in parallel, appending non-transient results to the cache."""
+    no_retry = set()
     jobs = {pool.submit(run_game, machine, name, dos,
                         **({"skip_capture": True} if name in reuse else {})): name for name in todo}
     for done, job in enumerate(concurrent.futures.as_completed(jobs), 1):
@@ -290,10 +293,13 @@ def run_batch(pool, machine, dos, todo, reuse, hashes, cap_hashes, path, results
               flush=True)
         if not result.transient:
             kept.add(name)
+            if result.step == "capture" and result.status == 1:
+                no_retry.add(name)
             if name not in reuse:
                 mark_snapshot(machine, name, cap_hashes[name])
             with open(path + ".cache", "a") as f:
                 f.write(f"{name}\t{hashes[name]}\t{results[name]}\n")
+    return no_retry
 
 
 def retry_variants(pool, machine, dos, again, hashes, cap_hashes, tools, cap_tools, path, results):
@@ -301,6 +307,15 @@ def retry_variants(pool, machine, dos, again, hashes, cap_hashes, tools, cap_too
     fixed = []
     if not again:
         return fixed
+    # Variant captures overwrite snap/state.txt; invalidate snap/.hash first so
+    # an interrupted run cannot reuse a variant's snapshot as the base machine's.
+    for name in again:
+        mark = snapshot_hash_path(machine, name)
+        if os.path.exists(mark):
+            try:
+                os.unlink(mark)
+            except OSError:
+                pass
     print(f"{machine}: {len(again)} game files that fail to try on the capture variants", flush=True)
     jobs = {pool.submit(run_game, machine, name, dos, True): name for name in again}
     for done, job in enumerate(concurrent.futures.as_completed(jobs), 1):
@@ -397,9 +412,9 @@ def main():
     kept = set(results) - set(todo)
     pool = concurrent.futures.ThreadPoolExecutor(args.workers)
     try:
-        run_batch(pool, args.machine, dos, todo, reuse, hashes, cap_hashes, path, results, kept)
+        no_retry = run_batch(pool, args.machine, dos, todo, reuse, hashes, cap_hashes, path, results, kept)
         variants = [] if args.no_fix else msx.read_machine(msx.machine_path(args.machine)).variants
-        again = [name for name in names if variants and name in kept and name not in errors
+        again = [name for name in names if variants and name in kept and name not in errors and name not in no_retry
                  and results[name] != pipeline.PASS and not games[name].capture and name not in in_openmsx]
         fixed = retry_variants(pool, args.machine, dos, again, hashes, cap_hashes, tools, cap_tools, path, results)
     except KeyboardInterrupt:

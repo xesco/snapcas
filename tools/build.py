@@ -219,6 +219,8 @@ def find_entry_page(p3, service, wanted=None, tail=None):
             raise BuildError(f"a part of the tape service at {span(wanted)[0]:04X}h would pass FFFEh")
         if not explicit_free(p3, *span(wanted)):
             raise BuildError(f"{span(wanted)[0]:04X}h to {span(wanted)[1]:04X}h are not zero at the snapshot")
+        if not clear(*span(wanted)):
+            raise BuildError(f"the tail at {tail:04X}h overlaps {span(wanted)[0]:04X}h to {span(wanted)[1]:04X}h")
         return wanted
     if free(*default) and clear(*default):
         return service.assembled
@@ -351,7 +353,11 @@ def scan_unread(side1, side2, blocks, position, context):
     blocks, where a patch line has its place (docs/internals/patches.md, Tape files): a CAS
     file's offsets are the tape service's, and a TSX file's are found through
     the blocks."""
-    found = [[f for f in patches.find(side1, context) if f.offset >= position], patches.find(side2, context)]
+    s2 = tape.side2_start(len(side1))
+    if side2 and position >= s2:
+        found = [[], [f for f in patches.find(side2, context) if f.offset >= position - s2]]
+    else:
+        found = [[f for f in patches.find(side1, context) if f.offset >= position], patches.find(side2, context)]
     for side, side_blocks in zip(found, blocks):
         for f in side:
             f.offset = tape.file_offset(side_blocks, f.offset)
@@ -493,6 +499,8 @@ class Image(ResidentMixin):
         code."""
         service = self.service
         t0 = bytearray(self.snapshot.read("rom.bin")[:PAGE])
+        if len(t0) != PAGE:
+            raise BuildError(f"{self.snapshot.folder}/rom.bin: shorter than 16 KB")
         targets = {entry: service[f"t_{name}"] for name, entry in TAPE_ENTRIES.items() if name != UNCHECKED}
         targets[OUTDO] = service["T0_END"]
         for entry, target in targets.items():
@@ -633,6 +641,8 @@ class Image(ResidentMixin):
         if not self.mode.t0:
             values["D_S1REAL"] = start + real
         for name, value in values.items():
+            if not 0 <= value <= 0xFFFFFF:
+                raise BuildError(f"{name} value {value:#x} does not fit 24 bits")
             at = self.field(name)
             data[at:at + 3] = value.to_bytes(3, "little")
 
@@ -659,8 +669,9 @@ class Image(ResidentMixin):
         spans = [(first, first + len(data) - 1) for first, data in service.blocks()]
         if not service.split:
             spans = [(service["E_ENTRY"], service["E_ENTRY"] + len(service.parts["page3"]) - 1)]
-        if not service.moved:
+        if self.game.entry_page is None and not service.moved:
             spans = [(service["P3_FREE"], service["P3_FREE_END"])]
+        spans.append((SLTTBL, SLTTBL + 3))
         for first, last in spans:
             if tail <= last and tail + TAIL_SIZE > first:
                 raise BuildError(f"the tail at {tail:04X}h overlaps {first:04X}h to {last:04X}h")
@@ -714,6 +725,8 @@ class Image(ResidentMixin):
             records.append(bytes([kind, name.slot_id, name.page, name.seg or 0]))
             data.append(bytes(ram_page.data))
         vram = self.snapshot.read("vram.bin")
+        if not vram or len(vram) % PAGE != 0 or len(vram) > 8 * PAGE:
+            raise BuildError(f"{self.snapshot.folder}/vram.bin: size {len(vram)} must be 1 to 8 blocks of 16 KB")
         for block in range(len(vram) // PAGE):
             chunk = vram[block * PAGE:(block + 1) * PAGE]
             if any(chunk):
@@ -879,6 +892,19 @@ def build(snapshot, service_path, game, side1=b"", side2=b"", patch_lines=(), fi
     return Built(header, data, report, scanned, image.facts(ranges + scan_ranges) + rescall)
 
 
+def _atomic_write(path, writer):
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        writer(tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def write_image(game_arg, machine, tapes_dir, service_path=SERVICE, variant=None):
     """Builds the image of a game on a machine, as build.py's arguments name
     them, and writes it with scan.txt and build.txt. variant is the capture
@@ -895,17 +921,25 @@ def write_image(game_arg, machine, tapes_dir, service_path=SERVICE, variant=None
         side1, side2 = tape.played(game, tapes_dir, captured)
         built = build(snapshot, service_path, game, side1, side2, list(game.patches) + captured,
                       tape.played_blocks(game, tapes_dir), msx.read_machine(msx.machine_path(machine)).resident)
-    except (OSError, gamefile.GameFileError, BuildError, SnapshotError, tape.TapeError) as e:
+    except (OSError, gamefile.GameFileError, msx.MachineError, BuildError, SnapshotError, tape.TapeError) as e:
         raise msx.Failure(1, f"build.py: {e}")
     image = gamefile.image_path(machine, folder, game.name)
-    with open(image, "wb") as f:
-        f.write(built.header)
-        for chunk in built.data:
-            f.write(chunk)
-    with open(os.path.join(out, "scan.txt"), "w") as f:
-        f.write(built.scan)
-    with open(os.path.join(out, "build.txt"), "w") as f:
-        f.write(built.facts)
+
+    def write_snp(tmp):
+        with open(tmp, "wb") as f:
+            f.write(built.header)
+            for chunk in built.data:
+                f.write(chunk)
+
+    def write_text(text):
+        def _write(tmp):
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(text)
+        return _write
+
+    _atomic_write(image, write_snp)
+    _atomic_write(os.path.join(out, "scan.txt"), write_text(built.scan))
+    _atomic_write(os.path.join(out, "build.txt"), write_text(built.facts))
     return game.name, image, built.report
 
 

@@ -79,8 +79,11 @@ def code_offsets(at_fc, moved):
     words, n = [], 0
     while n < len(differ):
         at = differ[n]
+        if n + 1 >= len(differ) or differ[n + 1] != at + 1:
+            sys.exit(f"relocs.py: byte {at:04X} moves with the code block but is not the low byte of an "
+                     f"address in it")
         old, new = struct.unpack_from("<H", at_fc, at)[0], struct.unpack_from("<H", moved, at)[0]
-        if n + 1 >= len(differ) or differ[n + 1] != at + 1 or (new - old) & 0xFFFF != CODE_MOVE:
+        if (new - old) & 0xFFFF != CODE_MOVE:
             sys.exit(f"relocs.py: byte {at:04X} moves with the code block but is not the low byte of an "
                      f"address in it")
         words.append(at)

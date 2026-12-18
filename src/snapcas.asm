@@ -64,6 +64,12 @@ banner_end:
         ; first, before a DOS call can use 0080h.
         ld hl,0080h
         ld b,(hl)
+        ld a,b
+        cp 129
+        jr c,.opt_start
+        ld b,128
+.opt_start:
+        ld c,1                  ; 1 at start of line or after whitespace
 .option:
         ld a,b
         or a
@@ -71,19 +77,42 @@ banner_end:
         inc hl
         dec b
         ld a,(hl)
+        cp " "+1
+        jr c,.opt_space
         cp "/"
-        jr nz,.option
+        jr nz,.opt_char
+        ld a,c
+        or a
+        jr z,.opt_char
+        ld c,0
         ld a,b
         or a
         jr z,.options
         inc hl
         dec b
         ld a,(hl)
+        cp " "+1
+        jr c,.opt_space
         and 0DFh                ; upper case
         cp "M"
         jr nz,.option
+        ld a,b
+        or a
+        jr z,.opt_m
+        inc hl
+        ld a,(hl)
+        dec hl
+        cp " "+1
+        jr nc,.option
+.opt_m:
         ld a,1
         ld (manual),a
+        jr .option
+.opt_space:
+        ld c,1
+        jr .option
+.opt_char:
+        ld c,0
         jr .option
 .options:
         call get_path
@@ -116,6 +145,11 @@ banner_end:
         ld hl,0
         ld c,_SEEK
         call BDOS
+        or a
+        jr z,.seek_ok
+        ld de,t_read
+        jp stop_name
+.seek_ok:
         ld (fcb+FCB_FILESIZE),hl
         ld (fcb+FCB_FILESIZE+2),de
         jr .opened
@@ -190,6 +224,7 @@ wait_motor:
         or a
         sbc hl,de
         ld de,180
+        or a
         sbc hl,de
         jr c,.wait
         ret
@@ -367,6 +402,8 @@ SRC_ADDR equ 4000h
         ent
         endmodule
 WORKER_SIZE equ worker2-worker1
+        assert $-worker2 = WORKER_SIZE
+        assert w2.f_holdn-8000h = w1.f_holdn-4000h && w2.f_jump-8000h = w1.f_jump-4000h
 
 ; Offsets of the worker's data, from f_holdn.
 F_HOLDN equ 0

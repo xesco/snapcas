@@ -112,7 +112,7 @@ def read(data):
     """The file's blocks that hold bytes or signal, as the fields of
     tape.Block: standard, the bytes, their offset in the file, and the
     player's seconds at the block's start and end."""
-    if data[:8] != SIGNATURE:
+    if len(data) < 10 or data[:8] != SIGNATURE:
         raise TsxError("not a TSX file: no ZXTape! signature")
     at, t, found = 10, 0, []
     while at < len(data):
@@ -135,7 +135,10 @@ def read(data):
             _need(data, block, at, 8)
             sample, pause, used, n = u(data, at, 2), u(data, at + 2, 2), data[at + 4], u(data, at + 5, 3)
             _need(data, block, at, 8 + n)
-            t = _append(found, data, False, at + 8, at + 8, t, sample * (8 * max(n - 1, 0) + used))
+            if used > 8:
+                raise TsxError(f"block 0x15 at {at - 1:#x}: used bits {used} > 8")
+            bits = 0 if n == 0 else 8 * (n - 1) + used
+            t = _append(found, data, False, at + 8, at + 8 + n, t, sample * bits)
             t += pause * T_STATES // 1000
             at += 8 + n
         elif block == 0x20:

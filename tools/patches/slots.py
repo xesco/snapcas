@@ -20,6 +20,13 @@ LD_A_NN = 0x3A
 # A 3Eh after one can be its operand.
 OPERAND_1 = bytes.fromhex("06 0E 16 1E 26 2E 36 3E C6 CE D6 DE E6 EE F6 FE D3 DB 10 18 20 28 30 38")
 OPERAND_2 = bytes.fromhex("01 11 21 31 22 2A 32 3A C2 C3 C4 CA CC CD D2 D4 DA DC E2 E4 EA EC F2 F4 FA FC")
+# Prefixed opcodes whose following bytes can look like a 3Eh / CDh / 21h opcode.
+ED_OPERAND_2 = bytes.fromhex("43 4B 53 5B 63 6B 73 7B")
+IXY_PREFIX = (0xDD, 0xFD)
+IXY_DISP = bytes.fromhex(
+    "34 35 36 46 4E 56 5E 66 6E 70 71 72 73 74 75 77 7E "
+    "86 8E 96 9E A6 AE B6 BE CB"
+)
 # The start of the BIOS's slot routines in page 3, RDPRIM at F380h, which
 # begins with OUT (0A8h),A. The two bytes before it are no code: X-Racing
 # halts with its stack at F380h, and the return address 603Eh that each
@@ -40,6 +47,16 @@ def tcl(side1, side2):
 def in_operand(data, offset):
     """Whether the byte at offset in data can be an operand of the instruction
     before it."""
+    if offset >= 1 and data[offset - 1] == 0xCB:
+        return True
+    if offset >= 2 and data[offset - 2] == 0xED and data[offset - 1] in ED_OPERAND_2:
+        return True
+    if offset >= 3 and data[offset - 3] == 0xED and data[offset - 2] in ED_OPERAND_2:
+        return True
+    if offset >= 2 and data[offset - 2] in IXY_PREFIX and data[offset - 1] in IXY_DISP:
+        return True
+    if offset >= 3 and data[offset - 3] in IXY_PREFIX and data[offset - 2] in (0x36, 0xCB):
+        return True
     return ((offset >= 1 and data[offset - 1] in OPERAND_1 + OPERAND_2)
             or (offset >= 2 and data[offset - 2] in OPERAND_2))
 

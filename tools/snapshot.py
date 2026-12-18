@@ -27,8 +27,21 @@ class RamName(collections.namedtuple("RamName", "ps ss page seg")):
     @classmethod
     def parse(cls, file):
         """The values of a ram/ file's name."""
-        ps, ss, page, seg = file[:-len(".bin")].split("-")
-        return cls(int(ps), None if ss == "x" else int(ss), int(page), None if seg == "x" else int(seg))
+        if not file.endswith(".bin"):
+            raise SnapshotError(f"ram/{file}: not a .bin file")
+        parts = file[:-len(".bin")].split("-")
+        if len(parts) != 4:
+            raise SnapshotError(f"ram/{file}: invalid RAM filename")
+        try:
+            ps = int(parts[0])
+            ss = None if parts[1] == "x" else int(parts[1])
+            page = int(parts[2])
+            seg = None if parts[3] == "x" else int(parts[3])
+        except ValueError:
+            raise SnapshotError(f"ram/{file}: invalid RAM filename")
+        if not (0 <= ps <= 3 and (ss is None or 0 <= ss <= 3) and 0 <= page <= 3 and (seg is None or 0 <= seg <= 255)):
+            raise SnapshotError(f"ram/{file}: RAM filename values out of range")
+        return cls(ps, ss, page, seg)
 
     @property
     def stem(self):
@@ -93,16 +106,23 @@ class Snapshot:
     def state(self):
         """state.txt as {name: text}: the machine's state at the snapshot."""
         state = {}
-        with open(self.path("state.txt")) as f:
+        path = self.path("state.txt")
+        with open(path, encoding="utf-8") as f:
             for line in f.read().splitlines():
-                name, value = line.split(" ", 1)
+                try:
+                    name, value = line.split(" ", 1)
+                except ValueError:
+                    raise SnapshotError(f"{path}: malformed line {line!r}")
                 state[name] = value
         return state
 
     def num(self, name):
         """A value of state.txt as a number, 0 for "-"."""
-        value = self.state[name]
-        return 0 if value == "-" else int(value, 16)
+        try:
+            value = self.state[name]
+            return 0 if value == "-" else int(value, 16)
+        except (KeyError, ValueError) as e:
+            raise SnapshotError(f"{self.path('state.txt')}: invalid field {name!r}: {e}")
 
     def selected_slot(self, page):
         """The (primary slot, subslot) that the snapshot selects in a page, 0
@@ -124,7 +144,7 @@ class Snapshot:
     @functools.cached_property
     def ram_names(self):
         """The names of the ram/ files, in the order of their text."""
-        return [RamName.parse(file) for file in sorted(os.listdir(self.path("ram")))]
+        return [RamName.parse(file) for file in sorted(os.listdir(self.path("ram"))) if file.endswith(".bin")]
 
     @functools.cached_property
     def ram_pages(self):
@@ -169,18 +189,22 @@ class Snapshot:
         if not os.path.exists(self.path("slots.txt")):
             return None
         slots = {}
-        with open(self.path("slots.txt")) as f:
+        path = self.path("slots.txt")
+        with open(path, encoding="utf-8") as f:
             for line in f:
                 if line.strip() and not line.startswith("#"):
-                    _, page, _, empty, _, with_ = line.split()
-                    slots[int(page)] = (set() if empty == "-" else {int(v) for v in empty.split(",")}, int(with_))
+                    try:
+                        _, page, _, empty, _, with_ = line.split()
+                        slots[int(page)] = (set() if empty == "-" else {int(v) for v in empty.split(",")}, int(with_))
+                    except ValueError as e:
+                        raise SnapshotError(f"{path}: malformed line {line.strip()!r}: {e}")
         return slots
 
     def error(self):
         """error.txt, the error of a capture that failed, or None."""
         if not os.path.exists(self.path("error.txt")):
             return None
-        with open(self.path("error.txt")) as f:
+        with open(self.path("error.txt"), encoding="utf-8") as f:
             return f.read().strip()
 
     def new_patches(self):
@@ -191,7 +215,7 @@ class Snapshot:
     def write_patches(self, found):
         """Writes patches.txt, the capture's patches of the tape, from the
         patches that new_patches gave."""
-        with open(self.path("patches.txt"), "w") as f:
+        with open(self.path("patches.txt"), "w", encoding="utf-8") as f:
             f.write("# The capture's patches of the tape (docs/internals/patches.md, Slot patches, The RAM search patch).\n")
             f.writelines(patch.line + "\n" for patch in found)
 
@@ -204,7 +228,7 @@ class Snapshot:
         """The patch lines of a file of the snapshot, each with its text as
         line."""
         patches = []
-        with open(self.path(name)) as f:
+        with open(self.path(name), encoding="utf-8") as f:
             for line in f.read().splitlines():
                 if line.strip() and not line.startswith("#"):
                     patches.append(gamefile.read_patch(line.split()[1:], self.path(name)))

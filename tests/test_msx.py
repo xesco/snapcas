@@ -215,6 +215,21 @@ class Msx(unittest.TestCase):
             status = msx.Failure(2, "check.py: openMSX failed", True, "point 1: pass\n").show()
         self.assertEqual((status, out.getvalue(), err.getvalue()), (2, "point 1: pass\n", "check.py: openMSX failed\n"))
 
+    def test_firmware_mk_quotes_path_expansions(self):
+        import re
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mk", "firmware.mk")
+        with open(path, encoding="utf-8") as f:
+            recipes = [line for line in f if line.startswith("\t")]
+        pattern = re.compile(r'\$\((?:SYSTEMROMS|OPENMSX_SHARE|SX2_FS_XML|SX2_IDE_XML|SX2_ROMS)\)|\$[<@]')
+        for line in recipes:
+            for match in pattern.finditer(line):
+                before = line[:match.start()]
+                after = line[match.end():]
+                quoted = (before.endswith('"') and '"' in after) or (
+                    before.count("'") % 2 == 1
+                ) or (before.count('"') % 2 == 1)
+                self.assertTrue(quoted, f"unquoted {match.group()} in recipe: {line.strip()}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -52,6 +52,9 @@ count_needs:
         jr z,.next
 .need:
         inc c
+        jr nz,.next
+        ld de,t_segments
+        jp stop_name
 .next:
         call next_record
         jr .record

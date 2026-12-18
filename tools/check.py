@@ -96,8 +96,11 @@ def stop_address(com, symbols):
         return ""
     if len(found) < 2:
         return ""
-    offset = found["stop_message"] - 0x100
-    code = bytes([0xCD]) + struct.pack("<H", found["print"])
+    try:
+        offset = found["stop_message"] - 0x100
+        code = bytes([0xCD]) + struct.pack("<H", found["print"])
+    except struct.error:
+        return ""
     if offset < 0 or com[offset:offset + 3] != code:
         return ""
     return f"{found['stop_message']} " + " ".join(str(b) for b in code)

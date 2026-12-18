@@ -34,6 +34,9 @@ proc pagecopy_start {} {
         set length [expr {[string length $old] / 2}]
         if {$copy == 23} {
             if {[pagecopy_fit $p2 0 $subslots] && [pagecopy_fit $p3 1 $subslots]} continue
+            # CasLink3's shared helper is also called on FFFFh; hardcoding an
+            # A8h literal would corrupt subslot selection for an expanded slot.
+            if {$subslots && ($::st(sub$p2) >= 0 || $::st(sub$p3) >= 0)} continue
             set s0 [pagecopy_slot $p2 0 $subslots]
             set s1 [pagecopy_slot $p3 1 $subslots]
             if {$s0 < 0 || $s1 < 0} continue

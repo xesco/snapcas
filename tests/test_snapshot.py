@@ -118,6 +118,15 @@ class SnapshotFolder(Fixture):
             f.write("capture: the CPU is halted with no interrupt, at 1234\n")
         self.assertEqual(read.error(), "capture: the CPU is halted with no interrupt, at 1234")
 
+    def test_ram_names_ignore_non_bin_and_validate_ranges(self):
+        read = self.snapshot()
+        with open(os.path.join(read.path("ram"), ".DS_Store"), "wb") as f:
+            f.write(b"junk")
+        self.assertTrue(read.ram_names)
+        for bad in ("4-x-0-0.bin", "0-4-0-0.bin", "0-x-4-0.bin", "0-x-0-256.bin", "bad.bin"):
+            with self.assertRaises(SnapshotError):
+                RamName.parse(bad)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,7 @@ The service has three cooperating pieces (layouts in [FORMATS.md](../FORMATS.md#
 - **Page 3 part (158 bytes):** Lives in the game's page 3 RAM so it stays visible while page 0 switches between `T0`, the game's page 0 RAM, and the code segment. Holds 26 bytes of entry jumps + data (`xxE1h`–`xxFAh`) and a 132-byte code block (`tramp`, `tapiof`, `stmotr`, `e_run`, and the `sub` helper).
 - **Code segment + tape segments (up to 64 segments = 1 MB):** The code segment holds the 104-byte header, full `TAPION`/`TAPIN`/manual-tape routines, and the start of the tape; subsequent segments hold the rest of the tape. `TAPIN` preserves BIOS register contracts (including returning `B = 0`).
 
-During build, `tools/patches/tapecode.py` scans RAM pages and patches direct `CALL`/`JP` instructions to `00E1h`–`00F3h` so they jump straight to the page 3 entries (`xxE1h`–`xxF3h`), catching loaders that page out `T0`.
+During build, `tools/patches/tapecode.py` scans RAM pages and patches direct `CALL` instructions to `00E1h`, `00E4h`, `00E7h`, and `00F3h`, `LD HL,00E1h/00E4h; CALL` sequences, and `TAPION` stubs so they reach the page 3 entries (`xxE1h`–`xxF3h`), catching loaders that page out `T0`.
 
 ## Page 3 part and split placement
 
@@ -20,7 +20,7 @@ By default, `build.py` places the 158-byte page 3 part at `FCE1h`–`FD7Eh` when
 When automatic placement fails or a game writes to the chosen area during play, a game file can control placement with `service at`:
 - **Contiguous:** `service at <xxE1>` (`C0E1h`–`FEE1h`) relocates the entire 158-byte part using `SERVICE.BIN` part 7 (high-byte relocations).
 - **Split:** `service at <xxE1> <code>` places only the 26-byte entries/data block at `xxE1h` and moves the 132-byte code block independently to any page 3 address `<code>` using `SERVICE.BIN` part 8 (16-bit relocations).
-- **Allowed bytes for explicit `service at`:** Zero bytes anywhere in page 3, unused `C9h` (`RET`) hooks inside `BIOS_HOOKS` (`FD9Ah`–`FFC8h`), and—for a split entries block at `FFE1h`—non-zero MSX2/MSX2+ BIOS system bytes in `FFE7h`–`FFFAh` (`RG8SAV`–`RG23SAV`, `MINROM`, `RG25SAV`) when the game never calls the BIOS (e.g., *Power Drift*'s `service at FFE1 FF01` on SX-2).
+- **Allowed bytes for explicit `service at`:** Zero bytes anywhere in page 3, unused `C9h` (`RET`) hooks inside `BIOS_HOOKS` (`FD9Ah`–`FFC8h`), and non-zero MSX2/MSX2+ BIOS system bytes in `FFE7h`–`FFFAh` (`RG8SAV`–`RG23SAV`, `MINROM`, `RG25SAV`) for explicit `service at` blocks when the game never calls the BIOS (e.g., *Power Drift*'s `service at FFE1 FF01` on SX-2).
 
 ## `sub0` helper
 
@@ -62,8 +62,8 @@ On machines declaring `resident <slot> <addr> <bytes...>` (e.g., `sx2-extramappe
 | Mode | When used | Mechanism & stack |
 |---|---|---|
 | **`t_res`** | Image has `T0` (`service 1`, no `rom keep`) | Installed at `0038h` in `T0`; uses a private stack inside `T0` (`T_STACK`, below `t_tapion`), zero bytes in game's page 3. |
-| **`resb` / `resbg`** | No `T0`, game uses BIOS interrupts (`H.KEYI`) | Installed in page 3 (`FD29h`, `FCC9h`, or `rescode`), hooked from `H.KEYI` (`FD9Ah`), calls entry via BIOS `RDSLT`/`CALSLT`. `resb` uses an 84-byte private stack (`SLTATR`/`SLTWRK` or `resstack`) with tail `resbe`; `resbg` (`resstack no`) runs on the game's stack and skips the call if `SP` is in the entry's page. |
-| **`res3` / `res3g`** | Game installs its own interrupt handler (`rescall <addr...>`) or `rescode` without `H.KEYI` | Uses port `A8h` directly (no BIOS calls) to map the resident slot and call `<addr>`, plus 6-byte wrappers (17 bytes with tape service) jumping to each listed handler (`build.txt` prints `resvector`). `res3` uses a 64-byte private stack + `res3e`; `res3g` (`resstack no`) uses the game's stack. |
+| **`resb` / `resbg`** | No `T0`, game uses BIOS interrupts (`H.KEYI`) | Installed in page 3 (`FD29h`, `FCC9h`, or `rescode`), hooked from `H.KEYI` (`FD9Ah`), calls entry via BIOS `RDSLT`/`CALSLT`. `resb` uses a 40-byte private stack + tail (`RESB_STACK=28`, `resbe=12`) at `SLTATR`/`SLTWRK` or `resstack`; `resbg` (`resstack no`, 55 bytes) runs on the game's stack and skips the call if `(SP & C000h)` is the entry's page. |
+| **`res3` / `res3g`** | Game installs its own interrupt handler (`rescall <addr...>`) or `rescode` / `H.KEYI` when `resb` is not used | Uses port `A8h` directly (no BIOS calls) to map the resident slot and call `<addr>`, plus 6-byte wrappers (17 bytes with tape service) jumping to each listed handler (`build.txt` prints `resvector`). `res3` uses a 24-byte private stack + tail (`RES3_STACK=12`, `res3e=12`); `res3g` (`resstack no`, 45 bytes) uses the game's stack and assumes interrupts are off. |
 | **Omitted (`rescall no`)** | Game disables interrupts or overwrites all of page 3 | No resident call installed; game-file `patch` lines may still install a custom trampoline in page 1/2 (e.g., *Power Drift*). |
 
 Both `rescode` and `resstack` accept zero bytes anywhere in page 3 or unused `C9h` hooks inside `BIOS_HOOKS` (`FD9Ah`–`FFC8h`), and point 2 of the check guards both regions against game writes.

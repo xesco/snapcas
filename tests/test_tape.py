@@ -187,6 +187,21 @@ class Start(unittest.TestCase):
         with self.assertRaisesRegex(tape.TapeError, "no file named MOON"):
             tape.start_copy("GAME.CAS", data, "MOON")
 
+    def test_tsx_rejects_truncated_header_and_preserves_0x15_data(self):
+        with self.assertRaises(tape.TapeError):
+            tape.read("BAD.TSX", b"ZXTape!\x1a\x01")
+        # Direct recording block 0x15 preserves data for check_unread() and validates used <= 8.
+        rec = b"\x15" + (100).to_bytes(2, "little") + (0).to_bytes(2, "little") + bytes([8]) + (2).to_bytes(3, "little") + b"\xAA\x55"
+        blocks = tape.read("REC.TSX", tsx_file(rec))
+        self.assertEqual((blocks[0].standard, blocks[0].data), (False, b"\xAA\x55"))
+        bad_used = b"\x15" + (100).to_bytes(2, "little") + (0).to_bytes(2, "little") + bytes([9]) + (1).to_bytes(3, "little") + b"\xAA"
+        with self.assertRaises(tape.TapeError):
+            tape.read("REC.TSX", tsx_file(bad_used))
+        # Non-standard block matching header bytes is ignored by start_copy.
+        fake = b"\x10" + (1000).to_bytes(2, "little") + (16).to_bytes(2, "little") + b"\xD0" * 10 + b"SKY   "
+        with self.assertRaisesRegex(tape.TapeError, "SKY is inside a block"):
+            tape.start_copy("BAD.TSX", tsx_file(fake), "SKY")
+
 
 if __name__ == "__main__":
     unittest.main()

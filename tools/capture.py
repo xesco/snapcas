@@ -59,7 +59,7 @@ def settings(game, machine, tape_path, data, snap, state, side2_path=None, side2
     is the snapshot's folder, and state starts the names of the capture's
     savestates."""
     keys = [(t, key_tcl(kind, value)) for t, kind, value in game.keys]
-    tries = ([game.continue_key] if game.continue_key else []) + ["space", "return"]
+    tries = list(dict.fromkeys(([game.continue_key] if game.continue_key else []) + ["space", "return"]))
     command = load_command(game, data)
     data = tape.service(tape.read(game.tape, data))
     side2 = tape.service(tape.read(game.side2, side2)) if game.side2 else b""
@@ -188,6 +188,9 @@ def capture(game_arg, machine_name, tapes_dir, variant=None):
                 break
             found += new
         else:
+            np = snapshot.path("newpatch.txt")
+            if os.path.exists(np):
+                os.unlink(np)
             raise msx.Failure(2, f"capture.py: the capture found more than {MAX_SLOT_PATCHES} slot patches")
     except INPUT_ERRORS as e:
         raise msx.Failure(1, input_error(e))

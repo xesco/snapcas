@@ -133,6 +133,7 @@ tapin:
         ld de,D_S1END
         call lt24
         jr nc,.aligned
+.pad:
         ld hl,D_S1END
         ld de,D_POS
         ld bc,3
@@ -167,14 +168,30 @@ tapin:
         call next_byte
         pop hl
         pop bc
-        ; CTRL+STOP while the stopped manual tape waits: the read below, from
-        ; the position before the header, returns the carry.
-        jr c,.data
+        ; CTRL+STOP while the stopped manual tape waits: restore D_POS and
+        ; return carry immediately without re-entering wait.
+        jr c,.stop_c
         cp (hl)
         jr nz,.data
         inc hl
         djnz .header
+        ; An empty 0-byte block immediately before side-1 padding must hit .pad.
+        ld hl,D_POS
+        ld de,D_S1REAL
+        call lt24
+        jr c,next_byte
+        ld hl,D_POS
+        ld de,D_S1END
+        call lt24
+        jr c,.pad
         jr next_byte            ; the byte after the header
+.stop_c:
+        ld hl,D_SAVE
+        ld de,D_POS
+        ld bc,3
+        ldir
+        scf
+        ret
 .data:
         ld hl,D_SAVE
         ld de,D_POS

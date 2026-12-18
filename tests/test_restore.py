@@ -547,13 +547,15 @@ class Manual(unittest.TestCase):
                  "T0.SNP": support.synthetic_image((0, 0), [segment] * 2, H_FLAGS=service["FLAG_T0"], H_BORROW=2,
                                                    H_NOEXP=0x04),
                  "PLAIN.SNP": support.synthetic_image((0, 0), [])}
-        runs = {"upper": " /M", "lower": " /m", "none": "", "other": " /T /"}
+        runs = {"upper": " /M", "lower": " /m", "slash_m": " / /M", "none": "", "other": " /T /", "mx": " /MX",
+                "xm": " /X/M"}
         with concurrent.futures.ThreadPoolExecutor(len(runs)) as pool:
             cls.runs = dict(zip(runs, pool.map(lambda name: support.restorer_plans(
                 support.PHC28S, support.NEXTOR, os.path.join(WORK, "manual", name), files, runs[name]), runs)))
 
     def test_the_option_is_read_in_either_case(self):
-        for name, manual in (("upper", 1), ("lower", 1), ("none", 0), ("other", 0)):
+        for name, manual in (("upper", 1), ("lower", 1), ("slash_m", 1), ("none", 0), ("other", 0), ("mx", 0),
+                             ("xm", 0)):
             plans, _ = self.runs[name]
             self.assertEqual({image: plan["manual"][0] for image, plan in plans.items()},
                              {"PART": manual, "T0": manual, "PLAIN": manual}, name)
@@ -567,6 +569,174 @@ class Manual(unittest.TestCase):
             self.assertNotIn(support.said("PART.SNP" + note), screen)
         self.assertNotIn(support.said(note), self.runs["none"][1])
         self.assertNotIn(support.said(note), self.runs["other"][1])
+
+
+class Hardening(unittest.TestCase):
+    """Malformed headers/records are rejected before corrupting RAM or jumping
+    through unvalidated EXTBIO pointers."""
+
+    def test_malformed_records_and_t0_header_are_refused(self):
+        work = os.path.join(WORK, "hardening")
+        service = support.service()
+        facts = support.restorer_facts(support.PHC28S, support.NEXTOR, work)
+        ram, svc, vram = service["REC_RAM"], service["REC_SERVICE"], service["REC_VRAM"]
+        files = {
+            "TYPE0.SNP": support.synthetic_image(facts["crcs"], [(0, 1, 1, 0, None)]),
+            "TYPE6.SNP": support.synthetic_image(facts["crcs"], [(6, 0, 0, 0, None)]),
+            "PAGE4.SNP": support.synthetic_image(facts["crcs"], [(ram, 1, 4, 0, None)]),
+            "VRAM8.SNP": support.synthetic_image(facts["crcs"], [(vram, 8, 0, 0, None)]),
+            "SVC66.SNP": support.synthetic_image(facts["crcs"], [(svc, 0, 0, 0, None)] * 66),
+            "T0ZERO.SNP": support.synthetic_image(facts["crcs"], [], H_FLAGS=service["FLAG_T0"], H_BORROW=2),
+            "T0BORR.SNP": support.synthetic_image(facts["crcs"], [(svc, 0, 0, 0, None)],
+                                                  H_FLAGS=service["FLAG_T0"], H_BORROW=3),
+        }
+        _, screen = support.restorer_plans(support.PHC28S, support.NEXTOR, work, files)
+        for name in files:
+            with self.subTest(name=name):
+                self.assertIn(support.said(f"{name} is not a snapcas image"), screen)
+
+    def test_unhooked_extbio_stops_before_calling_get_p(self):
+        work = os.path.join(WORK, "hardening-extbio")
+        facts = support.restorer_facts(support.PHC28S, support.NEXTOR, work)
+        files = {"ONE.SNP": support.synthetic_image(facts["crcs"], [])}
+        # Zero HL and set B=0FFh right after EXTBIO to simulate an unhooked mapper call.
+        tcl = """
+debug set_bp 0xFFCA "$::snapcas && \\[reg DE\\] == 0x0402" {safe {
+    reg PC [word_at [reg SP]]
+    reg SP [expr {[reg SP] + 2}]
+    reg HL 0x0000
+    reg BC [expr {([reg BC] & 0x00FF) | 0xFF00}]
+}}
+"""
+        screen = support.restorer_screen(support.PHC28S, support.NEXTOR, work, files, tcl)
+        self.assertIn(support.said("ONE.SNP: DOS's pages are not in one memory mapper"), screen)
+
+    def test_seek_error_stops_with_cannot_be_read(self):
+        work = os.path.join(WORK, "hardening-seek")
+        facts = support.restorer_facts(support.PHC28S, support.NEXTOR, work)
+        files = {"ONE.SNP": support.synthetic_image(facts["crcs"], [])}
+        tcl = """
+debug set_bp 0x0005 "$::snapcas && (\\[reg BC\\] & 0x00FF) == 0x4A" {safe {
+    reg PC [word_at [reg SP]]
+    reg SP [expr {[reg SP] + 2}]
+    reg AF [expr {([reg AF] & 0x00FF) | 0x0100}]
+}}
+"""
+        screen = support.restorer_screen(support.PHC28S, support.NEXTOR, work, files, tcl)
+        self.assertIn(support.said("ONE.SNP: cannot be read"), screen)
+
+    def test_read_this_restores_dos_seg2_on_first_vram_failure(self):
+        work = os.path.join(WORK, "hardening-vram1")
+        symbols = support.symbols("snapcas")
+        service = support.service()
+        facts = support.restorer_facts(support.PHC28S, support.NEXTOR, work)
+        files = {"V1.SNP": support.synthetic_image(facts["crcs"], [(service["REC_VRAM"], 0, 0, 0, 0x41)])}
+        tcl = f"""
+set ::p2_at_stop -1
+debug set_bp {symbols["read_this"]} $::snapcas {{safe {{
+    debug write memory {symbols["handle"]} 0xFF
+}}}}
+debug set_bp {symbols["stop_name"]} $::snapcas {{safe {{
+    if {{[debug read memory {symbols["handle"]}] == 0xFF && "MSX Memory Mapper I/O" in [debug list]}} {{
+        set ::p2_at_stop [debug read {{MSX Memory Mapper I/O}} 2]
+        set f [open {msx.tcl_word(os.path.join(work, "p2.txt"))} w]
+        puts $f "$::p2_at_stop [debug read memory {symbols["dos_seg2"]}]"
+        close $f
+    }}
+}}}}
+"""
+        screen = support.restorer_screen(support.PHC28S, support.NEXTOR, work, files, tcl)
+        self.assertIn(support.said("V1.SNP: cannot be read"), screen)
+        with open(os.path.join(work, "p2.txt")) as f:
+            got, want = f.read().strip().split()
+        self.assertEqual(got, want)
+
+    def test_fill_and_fill_tail_reject_out_of_bounds_offsets(self):
+        work = os.path.join(WORK, "hardening-bounds")
+        service = support.service()
+        facts = support.restorer_facts(support.PHC28S, support.NEXTOR, work)
+        mapper = (service["REC_MAPPER"], facts["dos_slot"], 3, 5, 0)
+        bad_place = bytearray(support.synthetic_image(facts["crcs"], [mapper], H_PLACES=1))
+        at = service["H_TABLE"] + service["REC_SIZE"]
+        bad_place[at:at + 3] = bytes([0, 0x00, 0x40])
+        bad_tail = bytearray(support.synthetic_image(facts["crcs"], [mapper]))
+        bad_tail[service["H_TAIL"]:service["H_TAIL"] + 2] = (0xFFF0).to_bytes(2, "little")
+        files = {"PLACE.SNP": bytes(bad_place), "TAIL.SNP": bytes(bad_tail)}
+        plans, screen = support.restorer_plans(support.PHC28S, support.NEXTOR, work, files)
+        self.assertEqual(plans, {})
+        for name in files:
+            with self.subTest(name=name):
+                self.assertIn(support.said(f"{name} is not a snapcas image"), screen)
+
+    @support.needs_dos("msxdos1")
+    def test_count_needs_overflow_and_check_dos1_inverted_mark(self):
+        work = os.path.join(WORK, "hardening-dos1")
+        service = support.service()
+        symbols = support.symbols("snapcas")
+        dos = support.dos("msxdos1")
+        facts = support.restorer_facts("test/nms8250-4m-dos1", dos, work)
+        # 255 REC_MAPPER records on DOS's mapper (none in page 1/2) + 1 worker = 256 -> wraps uint8 without guard.
+        rec = (service["REC_MAPPER"], facts["dos_slot"], 3, 10, None)
+        files = {"WRAP.SNP": support.synthetic_image(facts["crcs"], [rec] * 255)}
+        _, screen = support.restorer_plans("test/nms8250-4m-dos1", dos, work, files)
+        self.assertIn(support.said("WRAP.SNP: DOS has too few free mapper segments"), screen)
+        # check_dos1 with 0xA55A in both segment 1 (dos_seg2) and segment 5 (page 2) must fail
+        # and leave segment 1 untouched (old fixed DOS1_MARK = 0xA55A falsely matched).
+        tcl = f"""
+set ::saved_seg1 0
+debug set_bp {symbols["check_dos1"]} $::snapcas {{safe {{
+    debug write_block memory 0x8000 [binary format H* 5AA5]
+    debug write ioports 0xFE 5
+    debug write_block memory 0x8000 [binary format H* 5AA5]
+}}}}
+debug set_bp {symbols["stop_name"]} $::snapcas {{safe {{
+    if {{!$::saved_seg1}} {{
+        set ::saved_seg1 1
+        debug write ioports 0xFE 1
+        set f [open {msx.tcl_word(os.path.join(work, "seg1.txt"))} w]
+        binary scan [debug read_block memory 0x8000 2] H* h
+        puts $f $h
+        close $f
+    }}
+}}}}
+"""
+        dscreen = support.restorer_screen("test/nms8250-dos1", dos, os.path.join(WORK, "hardening-dos1-mark"),
+                                          {"MARK.SNP": support.synthetic_image((0, 0), [])}, tcl)
+        self.assertIn(support.said("MARK.SNP: MSX-DOS 1 needs a memory mapper with DOS in segments 3, 2, 1 and 0"),
+                      dscreen)
+        with open(os.path.join(work, "seg1.txt")) as f:
+            self.assertEqual(f.read().strip(), "5aa5")
+
+    def test_wait_motor_wraps_jiffy_at_exactly_180_ticks(self):
+        work = os.path.join(WORK, "hardening-jiffy")
+        symbols = support.symbols("snapcas")
+        out = os.path.join(work, "jiffy.txt")
+        if os.path.exists(out):
+            os.remove(out)
+        # Put a RET right after calling wait_motor by pointing SP to a sentinel at 0xC100.
+        tcl = f"""
+set ::wm_done 0
+debug set_bp {symbols["check_roms"]} $::snapcas {{safe {{
+    if {{!$::wm_done}} {{
+        set ::wm_done 1
+        debug write_block memory 0xFC9E [binary format H* FEFF]
+        reg SP [expr {{[reg SP] - 2}}]
+        debug write_block memory [reg SP] [binary format s 0xC100]
+        debug write memory 0xC100 0xC9
+        debug set_bp 0xC100 {{}} {{safe {{
+            set f [open {msx.tcl_word(out)} w]
+            puts $f [word_at 0xFC9E]
+            close $f
+            stop
+        }}}}
+        reg PC {symbols["wait_motor"]}
+    }}
+}}}}
+"""
+        support.restorer_run(support.PHC28S, support.NEXTOR, work, {"J.SNP": support.synthetic_image((0, 0), [])},
+                             ["SNAPCAS J"], tcl)
+        with open(out) as f:
+            self.assertEqual(int(f.read().strip()), (0xFFFE + 180) & 0xFFFF)
 
 
 if __name__ == "__main__":

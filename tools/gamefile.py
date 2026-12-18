@@ -360,7 +360,8 @@ def _parse_service(game, args, file, where, service_files):
 def _parse_keys(game, args, line, where):
     if len(args) != 2:
         raise GameFileError(f"{where}: keys takes a time and a key name or a text")
-    quoted = '"' in line.split(None, 2)[2]
+    rest = line.split(None, 2)
+    quoted = len(rest) >= 3 and rest[2].lstrip().startswith(('"', "'"))
     if not quoted and args[1] not in KEYS:
         raise GameFileError(f"{where}: {args[1]} is not a key name")
     try:
@@ -370,16 +371,29 @@ def _parse_keys(game, args, line, where):
     game.keys.append((number(args[0], where), "text" if quoted else "key", args[1]))
 
 
-def _parse_directive(game, key, args, line, file, where, service_files):
+def _check_bare_name(value, key, where):
+    if not value or "\0" in value or "/" in value or "\\" in value or value in (".", "..") or os.path.isabs(value):
+        raise GameFileError(f"{where}: {key} takes a plain file or variant name without path separators")
+
+
+def _parse_directive(game, key, args, line, file, where, seen):
     if key in _SINGLE_ARG_KEYS and len(args) != 1:
         raise GameFileError(f"{where}: {key} takes one value")
     if key in ("cas", "tsx"):
         if game.tape is not None:
             raise GameFileError(f"{where}: a game file has one cas or tsx line")
+        _check_bare_name(args[0], key, where)
         if os.path.splitext(args[0])[1].lower() != "." + key:
             raise GameFileError(f"{where}: {key} takes a .{key.upper()} file")
         game.tape = args[0]
-    elif key in ("load", "start", "side2", "capture"):
+    elif key in ("side2", "capture"):
+        _check_bare_name(args[0], key, where)
+        setattr(game, key, args[0])
+    elif key in ("load", "start"):
+        try:
+            args[0].encode("latin-1")
+        except UnicodeEncodeError:
+            raise GameFileError(f"{where}: {key} holds a character that is not in Latin-1")
         setattr(game, key, args[0])
     elif key == "sha1":
         if not 1 <= len(args) <= 2 or not all(re.fullmatch(r"[0-9a-f]{40}", a) for a in args):
@@ -404,24 +418,27 @@ def _parse_directive(game, key, args, line, file, where, service_files):
             raise GameFileError(f"{where}: snapshot takes at and a time")
         game.snapshot_at = number(args[1], where)
     elif key == "service":
-        _parse_service(game, args, file, where, service_files)
+        _parse_service(game, args, file, where, seen["service"])
     elif key == "rom":
         if args[0] != "keep":
             raise GameFileError(f"{where}: rom takes keep")
         game.rom_keep = True
     elif key == "rescall":
-        if game.rescall is not None or not (args == ["no"] or 1 <= len(args) <= RESCALL_MAX and all(
+        if file in seen["rescall"] or not (args == ["no"] or 1 <= len(args) <= RESCALL_MAX and all(
                 re.fullmatch(r"[0-9A-Fa-f]{4}", a) for a in args)):
             raise GameFileError(f"{where}: rescall takes up to {RESCALL_MAX} addresses of four hex digits, "
                                 "or no, once")
+        seen["rescall"].add(file)
         game.rescall = "no" if args == ["no"] else [int(a, 16) for a in args]
     elif key == "rescode":
-        if game.rescode is not None or len(args) != 1 or not re.fullmatch(r"[C-Fc-f][0-9A-Fa-f]{3}", args[0]):
-            raise GameFileError(f"{where}: rescode takes one address of four hex digits in page 3, once")
+        if file in seen["rescode"] or len(args) != 1 or not re.fullmatch(r"[C-Fc-f][0-9A-Fa-f]{3}", args[0]) or args[0].upper() == "FFFF":
+            raise GameFileError(f"{where}: rescode takes one address of four hex digits in page 3 below FFFFh, once")
+        seen["rescode"].add(file)
         game.rescode = int(args[0], 16)
     elif key == "resstack":
-        if game.resstack is not None or len(args) != 1 or not re.fullmatch(r"[C-Fc-f][0-9A-Fa-f]{3}|no", args[0]):
-            raise GameFileError(f"{where}: resstack takes one address of four hex digits in page 3, or no, once")
+        if file in seen["resstack"] or len(args) != 1 or not re.fullmatch(r"[C-Fc-f][0-9A-Fa-f]{3}|no", args[0]) or args[0].upper() == "FFFF":
+            raise GameFileError(f"{where}: resstack takes one address of four hex digits in page 3 below FFFFh, or no, once")
+        seen["resstack"].add(file)
         game.resstack = "no" if args[0] == "no" else int(args[0], 16)
     elif key == "subslots":
         if args[0] != "keep":
@@ -443,6 +460,8 @@ def _validate_game(game, folder, path):
         raise GameFileError(f"{path}: side2 takes a file of side 1's format")
     if game.urls and len(game.urls) != (2 if game.side2 else 1):
         raise GameFileError(f"{path}: url takes a link for each side")
+    if game.urls and game.sha1 and len(game.sha1) != len(game.urls):
+        raise GameFileError(f"{path}: url needs a sha1 for each side")
     if game.rom_keep and game.service == "t0":
         raise GameFileError(f"{folder}: rom keep needs the tape service's part of page 3, so it cannot "
                             "go with service t0")
@@ -453,7 +472,7 @@ def read_game(folder, machine=None):
     machine is given and the file exists."""
     path, lines = _read_lines(folder, machine)
     game = Game(folder)
-    service_files = set()
+    seen = {k: set() for k in ("service", "rescall", "rescode", "resstack")}
     for file, number_, line in lines:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -462,6 +481,6 @@ def read_game(folder, machine=None):
             words = shlex.split(line)
         except ValueError as e:
             raise GameFileError(f"{where}: {e}")
-        _parse_directive(game, words[0], words[1:], line, file, where, service_files)
+        _parse_directive(game, words[0], words[1:], line, file, where, seen)
     _validate_game(game, folder, path)
     return game

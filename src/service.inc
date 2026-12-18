@@ -94,7 +94,7 @@ H_ROM     equ 8                 ; the CRC-16 of the main ROM
 H_SUBROM  equ 10                ; the CRC-16 of the sub-ROM
 H_RECS    equ 12                ; the number of records
 H_WRITES  equ 13                ; the number of port writes
-H_FLAGS   equ 14                ; FLAG_ROM_KEEP and FLAG_T0
+H_FLAGS   equ 14                ; FLAG_ROM_KEEP, FLAG_T0 and FLAG_P0
 H_P3      equ 15                ; the page of the service's part of page 3
 H_REGS    equ 16                ; AF, BC, DE, HL, AF', BC', DE', HL', IX, IY, SP, PC
 H_I       equ 40

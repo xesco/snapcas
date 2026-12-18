@@ -76,13 +76,27 @@ def description(path):
     return re.split(r"[.:](?:\s|$)", text, maxsplit=1)[0]
 
 
+def is_safe_rel(name, allow_subdir=False):
+    """Whether name is a safe relative path (or bare filename) without '..' or drive prefixes."""
+    if not name or "\0" in name or "\\" in name or os.path.isabs(name):
+        return False
+    parts = name.split("/")
+    if not allow_subdir and len(parts) != 1:
+        return False
+    return all(part not in ("", ".", "..") for part in parts)
+
+
 def machine_path(machine):
     """The machine file path for a machine name or test/<name>."""
+    if not is_safe_rel(machine, allow_subdir=True):
+        raise MachineError(f"invalid machine name {machine!r}")
     return os.path.join(MACHINES, machine + ".txt")
 
 
 def variant_path(variant):
     """The machine file path for a capture variant."""
+    if not is_safe_rel(variant):
+        raise MachineError(f"invalid capture variant name {variant!r}")
     return os.path.join(VARIANTS, variant + ".txt")
 
 
@@ -95,12 +109,15 @@ def _parse_resident(words):
 def read_machine(path):
     args, disk, disk_size, boot, dos, dos_files, variants = None, None, 720, [], None, None, []
     holds, firmware, width, resident, parent = [], [], None, None, None
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         for number, line in enumerate(f, 1):
-            words = shlex.split(line, comments=True)
+            where = f"{path}:{number}"
+            try:
+                words = shlex.split(line, comments=True)
+            except ValueError as e:
+                raise MachineError(f"{where}: {e}")
             if not words:
                 continue
-            where = f"{path}:{number}"
             key = words[0]
             if key == "openmsx" and args is None:
                 args = words[1:]
@@ -125,6 +142,8 @@ def read_machine(path):
                     raise MachineError(f"{where}: a width is 1 to 80")
                 width = int(words[1])
             elif key == "firmware" and len(words) == 2:
+                if not is_safe_rel(words[1], allow_subdir=True):
+                    raise MachineError(f"{where}: firmware must be a relative path without '..'")
                 firmware.append(words[1])
             elif (key == "resident" and resident is None and len(words) >= 3 + RESIDENT_SIGNATURE
                   and re.fullmatch(r"[0-3](-[0-3])?", words[1]) and re.fullmatch(r"[0-9A-Fa-f]{4}", words[2])

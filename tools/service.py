@@ -22,15 +22,28 @@ class Service:
     def __init__(self, data, entry_page=None, code_at=None):
         self.source = bytes(data)
         data = bytearray(data)
+        if len(data) < 2 + 4 * len(PARTS):
+            raise BuildError("SERVICE.BIN is truncated: missing part table")
         table = dict(zip(PARTS, struct.iter_unpack("<HH", bytes(data[2:2 + 4 * len(PARTS)]))))
+        for name, (offset, length) in table.items():
+            if offset + length > len(data):
+                raise BuildError(f"SERVICE.BIN part {name!r} extends past end of file")
         self.assembled = self.read_symbols(data, *table["symbols"])["E_PAGE"]
         offset, length = table["relocs"]
+        if length % 2:
+            raise BuildError("SERVICE.BIN relocs part has odd length")
         for (n,) in struct.iter_unpack("<H", bytes(data[offset:offset + length])):
+            if n >= len(data):
+                raise BuildError(f"SERVICE.BIN relocation offset {n:04X}h is out of bounds")
             data[n] = (data[n] + (self.assembled if entry_page is None else entry_page) - self.assembled) & 0xFF
         self.code_follows = self.read_symbols(data, *table["symbols"])["P3_CODE"]
         if code_at is not None:
             offset, length = table["coderelocs"]
+            if length % 2:
+                raise BuildError("SERVICE.BIN coderelocs part has odd length")
             for (n,) in struct.iter_unpack("<H", bytes(data[offset:offset + length])):
+                if n + 1 >= len(data):
+                    raise BuildError(f"SERVICE.BIN code relocation offset {n:04X}h is out of bounds")
                 value = struct.unpack_from("<H", data, n)[0]
                 struct.pack_into("<H", data, n, (value + code_at - self.code_follows) & 0xFFFF)
         self.parts = {name: bytes(data[offset:offset + length]) for name, (offset, length) in table.items()}
@@ -40,10 +53,18 @@ class Service:
     @staticmethod
     def read_symbols(data, offset, length):
         """The symbols' part as {name: value}: 2-byte value, 1-byte length, ASCII name."""
-        symbols, at = {}, offset
-        while at < offset + length:
+        symbols, at, end = {}, offset, offset + length
+        while at < end:
+            if at + 3 > end:
+                raise BuildError("SERVICE.BIN symbols part is truncated")
             value, size = struct.unpack_from("<HB", data, at)
-            symbols[bytes(data[at + 3:at + 3 + size]).decode("ascii")] = value
+            if at + 3 + size > end:
+                raise BuildError("SERVICE.BIN symbols part is truncated")
+            try:
+                name = bytes(data[at + 3:at + 3 + size]).decode("ascii")
+            except UnicodeDecodeError as e:
+                raise BuildError(f"SERVICE.BIN symbol name is not ASCII: {e}")
+            symbols[name] = value
             at += 3 + size
         return symbols
 
@@ -87,11 +108,13 @@ def read_service(path):
     """Loads SERVICE.BIN and checks its version byte, part count, and tail size."""
     with open(path, "rb") as f:
         data = f.read()
-    if not data or data[0] != SERVICE_VERSION:
+    if len(data) < 2 or data[0] != SERVICE_VERSION:
         raise BuildError(f"{path}: version {data[0] if data else 'none'}, "
                          f"expected {SERVICE_VERSION}: build it from this snapcas")
     if data[1] != len(PARTS):
         raise BuildError(f"{path}: {data[1]} parts, expected {len(PARTS)}: build it from this snapcas")
+    if len(data) < 2 + 4 * len(PARTS):
+        raise BuildError(f"{path}: truncated part table: build it from this snapcas")
     service = Service(data)
     if len(service.parts["tail"]) != TAIL_SIZE:
         raise BuildError(f"{path}: a tail of {len(service.parts['tail'])} bytes, expected {TAIL_SIZE}: "

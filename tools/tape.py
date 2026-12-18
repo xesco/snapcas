@@ -47,8 +47,8 @@ def read(name, data):
 
 def service(blocks):
     """The tape service's tape of the blocks: each standard block after the
-    header, at an offset that is a multiple of 8. A CAS file has this layout,
-    so its tape is the file itself."""
+    header, at an offset that is a multiple of 8 (re-aligning unaligned CAS
+    files when needed)."""
     tape = bytearray()
     for block in blocks:
         if block.standard:
@@ -62,13 +62,17 @@ def start_blocks(name, data, file):
     tape). Their offsets are in data, so file_offset gives a place in the whole
     file for an offset in the tape service's tape of start_copy's copy."""
     blocks = read(name, data)
+    try:
+        file_bytes = file.ljust(6).encode("latin-1")
+    except UnicodeEncodeError:
+        raise TapeError(f"{name}: start name {file!r} holds a character that is not in Latin-1")
     for n, block in enumerate(blocks):
         head = block.data[:16]
-        if (len(head) == 16 and len(set(head[:10])) == 1 and head[0] in LOAD_COMMANDS
+        if (block.standard and len(head) == 16 and len(set(head[:10])) == 1 and head[0] in LOAD_COMMANDS
                 and head[10:].decode("latin-1").rstrip() == file):
             break
     else:
-        named = [bytes([t]) * 10 + file.ljust(6).encode("latin-1") for t in LOAD_COMMANDS]
+        named = [bytes([t]) * 10 + file_bytes for t in LOAD_COMMANDS]
         if any(h in data for h in named):
             raise TapeError(f"{name}: the file {file} is inside a block, not at a block's start")
         raise TapeError(f"{name}: side 1 has no file named {file}")
@@ -85,7 +89,7 @@ def start_copy(name, data, file):
         return service(blocks)
     # A standard block 4Bh: its ID byte and 16 bytes of its body before the data.
     at = blocks[0].offset - 17
-    if data[at] != 0x4B:
+    if not blocks[0].standard or at < 0 or data[at] != 0x4B:
         raise TapeError(f"{name}: the file {file} is not in a block 4Bh")
     return data[:10] + data[at:]
 

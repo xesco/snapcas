@@ -46,7 +46,7 @@ A capture variant in `machines/capture/` represents the same MSX model with fewe
 
 ## Game file
 
-Each game lives in `games/<GAME>/` (or `custom/<GAME>/`) with a `game.txt` that applies to all machines. Lines are `<key> <value>`; `#` starts a comment and blank lines are ignored. Times are decimal emulated seconds after the load command; addresses and bytes are hexadecimal.
+Each game lives in `games/<GAME>/` (or `custom/<GAME>/`) with a `game.txt` that applies to all machines. Lines are `<key> <value>`; full-line `#` comments and blank lines are ignored. Times are decimal emulated seconds after the load command; addresses and bytes are hexadecimal.
 
 ```text
 # Gauntlet (1986)(US Gold)(Side A)[RUN'CAS-']
@@ -76,7 +76,7 @@ In shipped files, every directive after `cas`/`tsx`/`side2`/`sha1`/`url`/`name` 
 | `subslots` | `keep` — leave BASIC's RAM subslot register unchanged during capture instead of selecting RAM in all 4 pages ([Capture](internals/capture.md#subslot-setup)). | Select RAM in all pages | `<machine>.txt` |
 | `rescall` | Up to 4 hex interrupt-handler addresses (e.g. `rescall 6010 6120`) to wrap with resident calls, or `no` to omit resident calls. Ignored without `resident`. | Auto | `<machine>.txt` |
 | `rescode` | Hex address in page 3 (`C000`–`FFFE`) for resident call code/wrappers (`00h` or `C9h` in `FD9Ah`–`FFC8h`). | Auto (`FD29h` / `FCC9h`) | `<machine>.txt` |
-| `resstack` | Hex address in page 3 for resident private stack (64 B for `res3`, 84 B for `resb`; `00h` or `C9h` in `FD9Ah`–`FFC8h`), or `no` to run on the game's stack. | Auto (`SLTATR`/`SLTWRK`) | `<machine>.txt` |
+| `resstack` | Hex address in page 3 (`C000`–`FFFE`) for resident private stack (24 B for `res3`, 40 B for `resb`, including `res3e`/`resbe`; `00h` or `C9h` in `FD9Ah`–`FFC8h`), or `no` to run on the game's stack. | Auto (`SLTATR`/`SLTWRK`) | `<machine>.txt` |
 
 ## Machine-specific game files
 

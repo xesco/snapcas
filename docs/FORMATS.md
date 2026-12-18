@@ -13,7 +13,7 @@ This reference specifies the byte-level formats shared by `tools/`, `SERVICE.BIN
 | `subrom.bin` | 16 KB sub-ROM on MSX2/MSX2+ (from `EXBRSA`'s slot). |
 | `vram.bin` | `physical VRAM` dump: 16 KB (MSX1) or 64/128 KB (V9938/V9958). On V9938+, bit 3 of R#8 (`VR`) is temporarily set during capture so `openMSX` exposes linear addressing. |
 | `state.txt` | `name value` pairs in hex (fixed width), except `tapetime` in decimal seconds. |
-| `side1.cas` | Patched Side 1 tape actually loaded by capture (only written when patches apply). |
+| `side1.cas` / `side1.tsx` | Patched Side 1 tape actually loaded by capture (only written when patches apply; likewise `side2.*`). |
 | `slots.txt` | Slot map: `page <n> empty <slots\|-> with <slot\|-1>` ([Capture](internals/capture.md#slot-map)). |
 | `patches.txt` | Automatic tape patches discovered during capture, in `patch` line format. |
 | `log.txt` | Chronological log of load events, key retries, mapper sizes, snapshot trigger, and unpatched slot writes. |
@@ -33,7 +33,7 @@ This reference specifies the byte-level formats shared by `tools/`, `SERVICE.BIN
 | `pal0`–`pal15` | V9938/V9958 palette entries. |
 | `vramptr`, `vramwrite` | 17-bit VRAM pointer (14-bit counter + R#14) and access mode (`1` = write, `0` = read). |
 | `psg0`–`psg15`, `psgsel` | PSG registers and selected register (`A0h`). When R#7 bit 7 is 0 (port B input), `psg15` records the last value written to R#15 rather than floating pins (`FFh`). |
-| `tapepos`, `service`, `tapetime`, `tapeside` | Tape offset in Side 1, whether tape service is needed (`1`/`0`), player time (s), and active side (`1`/`2`). |
+| `tapepos`, `service`, `tapetime`, `tapeside` | Tape offset across the combined stream (on Side 2, `s1len + offset_in_side2`), whether tape service is needed (`1`/`0`), player time (s), and active side (`1`/`2`). |
 
 ## Image
 
@@ -167,7 +167,7 @@ The tail is 26 bytes of code written below the game's `SP` and completed by `bui
 | `0064h` | 4 | Manual-tape restart address and `SP` after `GRAPH`/`CODE` |
 | `0068h` | — | Tape routines, then 8-byte-aligned tape data |
 
-In `T0`-only mode (`19DDh`), the segment table holds up to 16 tape segments, fields after `005Dh` are omitted, and 6 borrowed-page bytes replace the manual-mode byte (saved `A8h`, page mask, DOS mapper slot bits, mapper port `FDh`/`FEh`, page high address byte, game's segment).
+In `T0`-only mode (`19DDh`), the segment table holds up to 16 tape segments and 6 borrowed-page bytes replace the manual-mode byte (saved `A8h`, page mask, DOS mapper slot bits, mapper port `FDh`/`FEh`, page high address byte, game's segment), so `t0m`'s header ends at offset `32h` (`1A0Fh`).
 
 ### Page 3 entry data (`xxF6h`–`xxFAh`)
 

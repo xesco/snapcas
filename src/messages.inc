@@ -70,6 +70,11 @@ name:
 get_path:
         ld hl,0080h
         ld b,(hl)
+        ld a,b
+        cp 129
+        jr c,.len_ok
+        ld b,128
+.len_ok:
         inc hl
         ld de,path
 .skip:
