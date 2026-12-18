@@ -1,0 +1,8 @@
+# Lines for phc28s-ram64k-carnivore2, the Sanyo PHC-28S (MSX1, 16 KB) with a 64 KB
+# RAM cartridge and a Carnivore2.
+
+# The capture runs on phc28s-ram64k, the Sanyo PHC-28S with a 64 KB RAM cartridge in
+# slot 1, without a disk system. On phc28s-ram64k-carnivore2 itself the game fails:
+# point 3: fail: the CPU runs FFh bytes, RST 38h, 522709 times in 60.0 seconds, as
+# after a crash. `make games` wrote this line.
+capture phc28s-ram64k

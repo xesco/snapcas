@@ -4,3 +4,9 @@
 # writes over the tape service's entries at FCE1h, so the whole service goes
 # into T0.
 service t0
+
+# The capture runs on phc28s-ram64k, the Sanyo PHC-28S with a 64 KB RAM cartridge in
+# slot 1, without a disk system. On phc28s-ram64k-carnivore2 itself the game fails:
+# point 3: fail: the CPU enters 0038h with 99 values of SP below 0100h, as when a
+# crash wraps the stack around. `make games` wrote this line.
+capture phc28s-ram64k
