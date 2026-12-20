@@ -2,7 +2,7 @@
 tools make to a game without a line in its game file, one module for each kind.
 
 Each kind has two functions. find(data, context) returns the kind's findings in
-data, for the scan. tcl(side1, side2) returns the kind's Tcl for the capture,
+data, for the scan. tcl(*sides) returns the kind's Tcl for the capture,
 for the tape files' bytes: its settings and its Tcl file. A kind that works in
 only one of the two returns nothing in the other. KINDS lists the kinds.
 """
@@ -27,10 +27,10 @@ def find(data, context):
     return sorted((f for kind in KINDS for f in kind.find(data, context)), key=lambda f: f.offset)
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The Tcl of every kind for the capture, for the tape files' bytes as the
     capture plays them."""
-    return "".join(kind.tcl(side1, side2) for kind in KINDS)
+    return "".join(kind.tcl(*sides) for kind in KINDS)
 
 
 def patch(data, findings):

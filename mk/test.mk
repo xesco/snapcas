@@ -24,10 +24,10 @@ $(TEST_TAPES):
 	@echo "$@ is missing: git holds the tests' tapes" >&2
 	@false
 
-unit: bin/SNAPCAS.COM bin/SERVICE.BIN $(SYMBOLS)
+unit: $(BINARIES) $(SYMBOLS)
 	python3 -I tests/run.py --pure
 
-test: bin/SNAPCAS.COM bin/SERVICE.BIN $(SYMBOLS) $(TEST_GAMES) $(TEST_TAPES) $(NEXTOR)/NEXTOR.SYS $(NEXTOR)/COMMAND2.COM $(FIRMWARE) $(NMS8250_512K) $(NMS8250_4M) $(HBF700P_NOEXP0) $(SX2_FIRMWARE)
+test: $(BINARIES) $(SYMBOLS) $(TEST_GAMES) $(TEST_TAPES) $(NEXTOR)/NEXTOR.SYS $(NEXTOR)/COMMAND2.COM $(FIRMWARE) $(NMS8250_512K) $(NMS8250_4M) $(HBF700P_NOEXP0) $(SX2_FIRMWARE)
 	OPENMSX_HOME=$(abspath $(EMU_HOME)) NEXTOR_DIR=$(abspath $(NEXTOR)) DOS_DIR=$(abspath $(DOS_DIR)) \
 	  python3 -I tests/run.py
 
@@ -36,6 +36,6 @@ DOS     ?=
 FULL    ?=
 FIX     ?= 1
 
-games: bin/SNAPCAS.COM bin/SERVICE.BIN $(NEXTOR)/NEXTOR.SYS $(NEXTOR)/COMMAND2.COM $(FIRMWARE) $(HBF700P_NOEXP0) $(SX2_FIRMWARE)
+games: $(BINARIES) $(NEXTOR)/NEXTOR.SYS $(NEXTOR)/COMMAND2.COM $(FIRMWARE) $(HBF700P_NOEXP0) $(SX2_FIRMWARE)
 	OPENMSX_HOME=$(abspath $(EMU_HOME)) DOS_DIR=$(abspath $(DOS_DIR)) \
 	  python3 -I tools/games.py $(MACHINE) $(if $(DOS),--dos $(DOS)) $(if $(FULL),--full) $(if $(filter 0,$(FIX)),--no-fix)

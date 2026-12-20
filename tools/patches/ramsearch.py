@@ -18,7 +18,7 @@ def find(data, context):
     return []
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: the search's bytes, the offset of the
     patch in them, and the bytes before and after the patch, as
     ramsearch.tcl's settings, and ramsearch.tcl. The capture looks for the

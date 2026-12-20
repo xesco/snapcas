@@ -24,6 +24,22 @@ class Folder(unittest.TestCase):
 
 
 class Lines(Folder):
+    def test_three_and_four_sides_are_consecutive_and_use_one_format(self):
+        for ext in ("CAS", "TSX"):
+            text = f"{ext.lower()} A.{ext}\nside2 B.{ext}\nside3 C.{ext}\n"
+            self.assertEqual(self.read(text).sources, tuple(f"{name}.{ext}" for name in "ABC"))
+            game = self.read(text + f"side4 D.{ext}\npatch side4:A018 01 > 02\n")
+            self.assertEqual(game.sources[-1], f"D.{ext}")
+            self.assertEqual((game.patches[0].side, game.patches[0].offset), (4, 0xA018))
+        self.refused("cas A.CAS\nside3 C.CAS\n", "side3 needs a side2")
+        self.refused("cas A.CAS\nside2 B.CAS\nside4 D.CAS\n", "side4 needs a side3")
+        three = "cas A.CAS\nside2 B.CAS\nside3 C.CAS\n"
+        for line, message in (("side4 d.tsx", "side4 takes a file"), ("side4 ../d.cas", "plain file"),
+                              ("side3 c.cas", "duplicate side3"), ("side5 e.cas", "unknown key"),
+                              ("service t0", "at most two sides"), ("patch side4:8 01 > 02", "missing side4"),
+                              ("sha1 " + " ".join(["a" * 40] * 4), "more SHA-1s than tape sides")):
+            self.refused(three + line + "\n", message)
+
     def test_each_kind_of_line_reads_to_its_value(self):
         game = self.read("# A game.\n\n"
                          "cas GAME.CAS\n"
@@ -108,9 +124,9 @@ class Lines(Folder):
                 ("continue", "game.txt:2: continue takes one value"),
                 ("capture a b", "game.txt:2: capture takes one value"),
                 ("rom", "game.txt:2: rom takes one value"),
-                ("sha1 abc", "game.txt:2: sha1 takes one or two 40-digit SHA-1s"),
-                ("sha1 " + "A" * 40, "sha1 takes one or two 40-digit SHA-1s"),
-                ("sha1 " + " ".join(["a" * 40] * 3), "sha1 takes one or two 40-digit SHA-1s"),
+                ("sha1 abc", "game.txt:2: sha1 takes one to four 40-digit SHA-1s"),
+                ("sha1 " + "A" * 40, "sha1 takes one to four 40-digit SHA-1s"),
+                ("sha1 " + " ".join(["a" * 40] * 5), "sha1 takes one to four 40-digit SHA-1s"),
                 ("name game", "game.txt:2: name takes up to 8 capital letters and digits"),
                 ("name ", "game.txt:2: name takes one value"),
                 ('name ""', "game.txt:2: name takes up to 8 capital letters and digits"),
@@ -134,9 +150,8 @@ class Lines(Folder):
                 ("patch page3:1F > ", "patch takes a place, the old bytes, > and as many new bytes"),
                 ("patch page3:1F 3E G0 > 3E 14", "patch takes a place, the old bytes, > and as many new bytes"),
                 ("patch page3:3FFF 3E FC > 3E 14", "game.txt:2: the patch goes past the page's end"),
-                ("patch page4:0 3E > 3F", r"game.txt:2: page4:0 is not a place: page<n>:<offset>, side1:<offset> "
-                                          "or side2:<offset>"),
-                ("patch side3:0 3E > 3F", "side3:0 is not a place"),
+                ("patch page4:0 3E > 3F", r"game.txt:2: page4:0 is not a place: page<n>:<offset> or side<1-4>:<offset>"),
+                ("patch side3:0 3E > 3F", "patch refers to missing side3"),
                 ("speed 2400", "game.txt:2: unknown key speed")):
             self.refused("cas GAME.CAS\n" + line + "\n", error)
 
@@ -195,7 +210,7 @@ class UrlLine(Folder):
 
     def test_a_link_that_is_not_https_to_a_zip_is_refused(self):
         for url in ("http://example.org/a.zip", "https://example.org/a.cas", "https://example.org/a b.zip"):
-            self.refused(f"cas A.CAS\nurl {url}\n", "game.txt:2: url takes one or two https links to zip files")
+            self.refused(f"cas A.CAS\nurl {url}\n", "game.txt:2: url takes one to four https links to zip files")
 
 
 class ServiceLine(Folder):

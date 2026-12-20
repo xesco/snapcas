@@ -98,6 +98,22 @@ class Files(unittest.TestCase):
                 self.assertIn(wanted, failed.exception.error)
                 self.assertIn(hashlib.sha1(support.BASIC_TAPE).hexdigest(), failed.exception.error)
 
+    def test_patches_on_later_sides_use_local_offsets_and_keep_the_original_files(self):
+        folder = Path(support.temp(self))
+        data = tuple(support.cas_file(bytes([n])) for n in range(1, 5))
+        digests = " ".join(hashlib.sha1(raw).hexdigest() for raw in data)
+        game = gamefile.read_game(support.game_folder(str(folder),
+            "cas A.CAS\nside2 B.CAS\nside3 C.CAS\nside4 D.CAS\n"
+            f"sha1 {digests}\npatch side3:8 03 > 33\npatch side4:8 04 > 44\n"))
+        for name, raw in zip(game.sources, data):
+            (folder / name).write_bytes(raw)
+        captured = [gamefile.read_patch(["side4:8", "44", ">", "54"], "capture")]
+        self.assertEqual([s[8] for s in tape.played(game, folder, captured)], [1, 2, 0x33, 0x54])
+        self.assertEqual(tape.read_files(game, folder), data)
+        (folder / "D.CAS").write_bytes(data[0])
+        with self.assertRaisesRegex(tape.TapeError, "D.CAS.*SHA-1"):
+            tape.played(game, folder)
+
     def test_each_declared_digest_applies_to_the_original_side_before_patching(self):
         folder = Path(support.temp(self))
         game = gamefile.Game(str(folder))
@@ -109,7 +125,7 @@ class Files(unittest.TestCase):
         self.assertEqual(tape.read_files(game, folder), sides)
         game.sha1 = [hashlib.sha1(data).hexdigest() for data in sides]
         game.side2 = None
-        with self.assertRaisesRegex(tape.TapeError, "second SHA-1 needs a side2"):
+        with self.assertRaisesRegex(tape.TapeError, "more SHA-1s than tape sides"):
             tape.read_files(game, folder)
         game.side2 = "SECOND.CAS"
         self.assertEqual(tape.read_files(game, folder), sides)
@@ -161,6 +177,12 @@ class Model(unittest.TestCase):
         state["tapetime"] = "0.00"
         with self.assertRaisesRegex(build.BuildError, "GAMEB.TSX: the non-standard block"):
             build.check_unread(state, (side1, side2), names, False)
+
+        # After two complete tapes and the turbo block on side 3, only
+        # side 4 can prevent a restore.
+        state.update(tapeside="3", tapetime=str(side2[0].end))
+        with self.assertRaisesRegex(build.BuildError, "D.TSX: the non-standard block"):
+            build.check_unread(state, (side1, side2, side2, side2), (*names, "C.TSX", "D.TSX"), False)
 
     def test_a_snapshot_without_the_tapes_time_stops_the_build_only_for_a_non_standard_block(self):
         standard = tape.read("GAME.TSX", tsx_file(kcs(b"\xD0" * 10 + b"GAME  "), kcs(b"\x01\x02")))

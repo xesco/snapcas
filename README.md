@@ -9,8 +9,8 @@ It ships definitions for **1,546 games** across **13 MSX configurations**, and w
 Cassette loaders frequently break on modern MSX setups because cartridge slot order, RAM location, or disk interfaces differ from a stock 1980s machine. `snapcas` solves this at build time:
 
 - **Hardware-accurate capture:** Runs each loader in `openMSX` with your exact MSX model, RAM layout, and cartridges, applying per-game and per-machine patches when needed.
-- **Built-in virtual tape:** Packs any remaining tape data (including Side B) into the `.SNP` file so multi-load games keep loading levels from RAM.
-- **Keyboard tape control:** Rewind, flip sides, or step through loads manually using MSX keys.
+- **Built-in virtual tape:** Packs up to four cassette sides into the `.SNP` file so multi-load games keep loading levels from RAM.
+- **Keyboard tape control:** Use [tape keys](docs/PLAYING.md#tape-keys) to rewind or switch sides. On three- and four-side images, Shift + ← and Shift + → select the previous and next sides.
 - **Automated check:** Restores every image in `openMSX` and verifies state, memory safety, stability, and BASIC output before writing the final `.SNP`.
 
 ## Requirements
@@ -51,7 +51,7 @@ git clone https://github.com/xesco/snapcas.git
 
 This walkthrough builds *Gauntlet* for a Sanyo PHC-28S (`phc28s-ram64k-carnivore2`) and launches it on hardware. On Windows, use `py snapcas.py` instead of `./snapcas.py`.
 
-1. **Install `snapcas`** — clone the repo or download a release zip (which includes prebuilt `bin/SNAPCAS.COM` and `bin/SERVICE.BIN`) from the [latest release](https://github.com/xesco/snapcas/releases/latest):
+1. **Install `snapcas`** — clone the repo or download a release zip (which includes prebuilt `bin/SNAPCAS.COM`, `bin/SERVICE.BIN` and `bin/MULTI.BIN`) from the [latest release](https://github.com/xesco/snapcas/releases/latest):
 
    ```sh
    git clone https://github.com/xesco/snapcas.git
@@ -114,7 +114,7 @@ Put your `.CAS` file(s) and a one-line `game.txt` in `custom/<GAME>/`, then run 
 
 ### Architecture & Internals
 - [Design Overview](docs/DESIGN.md) — architecture, pipeline overview, design decisions, and limits
-- [Binary & File Formats](docs/FORMATS.md) — `.SNP` image layout, tail, port writes, `SERVICE.BIN`, and CAS/TSX
+- [Binary & File Formats](docs/FORMATS.md) — `.SNP` image layout, tail, port writes, tape service binaries, and CAS/TSX
 - [Hardware & Game Notes](docs/NOTES.md) — MSX quirks and game case studies behind the rules
 - Internals: [Capture](docs/internals/capture.md) · [Automatic Patches](docs/internals/patches.md) · [Tape Service & Resident Calls](docs/internals/service-and-resident.md) · [Restorer & Check](docs/internals/restorer-and-check.md)
 

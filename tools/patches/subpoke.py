@@ -40,10 +40,10 @@ def find(data, context):
     return []
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: each POKE in the tape files' bytes,
     with its side, the offset of its value, the value's kind and the value, as
     subpoke.tcl's setting, and subpoke.tcl."""
     found = [f"{{{side} {offset} {kind} {value}}}"
-             for side, data in ((1, side1), (2, side2)) for offset, kind, value in places(data)]
+             for side, data in enumerate(sides, 1) for offset, kind, value in places(data)]
     return f"set ::subpoke {{{' '.join(found)}}}\n" + msx.tcl("patches/subpoke.tcl")

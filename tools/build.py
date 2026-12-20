@@ -6,7 +6,8 @@ Usage: build.py <game> <machine> --tapes <dir> [--service <file>]
 
 <game> and <machine> are as for capture.py. The image, <GAME>.SNP, scan.txt and
 build.txt go to the game's work folder (gamefile.out_folder). --service names
-the SERVICE.BIN to use, by default bin/SERVICE.BIN. --capture names the capture
+the service binary to use. The default is bin/MULTI.BIN for three or four
+sides and bin/SERVICE.BIN otherwise. --capture names the capture
 variant that capture.py's --capture gave, in place of the game file's capture
 line.
 
@@ -46,7 +47,7 @@ from resident import (  # noqa: E402
     ram_ranges,
     rescall_kind,
 )
-from service import MARK, PARTS, SERVICE, SERVICE_VERSION, Service, read_service  # noqa: E402
+from service import MARK, MULTI_SERVICE, PARTS, SERVICE, SERVICE_VERSION, Service, read_service  # noqa: E402
 from snapshot import PAGE, Snapshot, SnapshotError  # noqa: E402
 
 ROOT = paths.ROOT
@@ -277,6 +278,9 @@ def service_mode(snapshot, p3, service, game, tail=None):
         entry_page = find_entry_page(p3, service, game.entry_page, tail)
         if entry_page is not None:
             return Mode(True, entry_page, 0)
+    if game.side3:
+        raise BuildError(f"{game.folder}: three or four tape sides need space in page 3 for the tape service. "
+                         "Try service at or a capture variant. T0 supports at most two sides")
     if game.rom_keep:
         raise BuildError(f"{game.folder}: page 3 has no room for the tape service's part, and rom keep "
                          "needs it, because the mode without a part in page 3 has no entries there")
@@ -312,8 +316,8 @@ def check_unread(state, blocks, names, service_no):
     if "tapetime" not in state:
         raise BuildError("the snapshot has no tapetime: capture the game again")
     seconds, side = float(state["tapetime"]), int(state["tapeside"])
-    late = [(names[0], b) for b in tape.unread(blocks[0], seconds if side == 1 else float("inf"))]
-    late += [(names[1], b) for b in tape.unread(blocks[1], seconds if side == 2 else -1)]
+    late = [(name, block) for n, (name, data) in enumerate(zip(names, blocks), 1) if n >= side
+            for block in tape.unread(data, seconds if n == side else -1)]
     if late:
         name, b = late[0]
         raise BuildError(f"{name}: the non-standard block at {b.offset:X}h, {b.start:.1f} seconds into "
@@ -346,22 +350,20 @@ def scan_ram(snapshot, context):
     return found
 
 
-def scan_unread(side1, side2, blocks, position, context):
-    """The scan's findings in the unread blocks of the tape service's tapes
-    side1 and side2: side 1 from the tape position, and side 2. Returns
-    [(side, findings)], with each finding at its offset in the tape file of
-    blocks, where a patch line has its place (docs/internals/patches.md, Tape files): a CAS
-    file's offsets are the tape service's, and a TSX file's are found through
-    the blocks."""
-    s2 = tape.side2_start(len(side1))
-    if side2 and position >= s2:
-        found = [[], [f for f in patches.find(side2, context) if f.offset >= position - s2]]
-    else:
-        found = [[f for f in patches.find(side1, context) if f.offset >= position], patches.find(side2, context)]
-    for side, side_blocks in zip(found, blocks):
-        for f in side:
-            f.offset = tape.file_offset(side_blocks, f.offset)
-    return [(place, [f for f in side if f.offset is not None]) for place, side in zip(("side1", "side2"), found)]
+def scan_unread(sides, blocks, position, context):
+    """Report unread findings at offsets in each original file, including
+    unaligned CAS files, TSX blocks and side 1's optional start selection."""
+    result = []
+    for n, (data, original, start) in enumerate(zip(sides, blocks, tape.side_starts(sides)), 1):
+        findings = []
+        if position < start + len(data):
+            for finding in patches.find(data, context):
+                if start + finding.offset >= position:
+                    finding.offset = tape.file_offset(original, finding.offset)
+                    if finding.offset is not None:
+                        findings.append(finding)
+        result.append((f"side{n}", findings))
+    return result
 
 
 def scanned_ranges(snapshot, found):
@@ -418,14 +420,12 @@ class Image(ResidentMixin):
         mode."""
         return self.service.field(name, self.mode.t0)
 
-    def serve_trampolines(self, side1, side2):
-        """With the tape service, makes the builders that the capture's
-        trampoline patch changed, in the RAM pages and in the service's tapes
-        side1 and side2, and a patched trampoline at FC9Ah, reach the service
-        (docs/internals/patches.md, The trampoline patch). Returns the tapes and the
-        changed ranges of the RAM for the check."""
+    def serve_trampolines(self, sides):
+        """Redirect patched trampoline builders in RAM and on every tape,
+        plus the live trampoline at FC9Ah, to the service entries. Return
+        the tapes and the changed RAM ranges for the check."""
         if not self.mode.service:
-            return side1, side2, []
+            return sides, []
         entries, ranges = self.mode.entry_page, []
         for ram_page in self.snapshot.ram_pages:
             found = [(at, len(patches.tramp.BUILDER)) for at in patches.tramp.serve(ram_page.data, entries)]
@@ -434,17 +434,17 @@ class Image(ResidentMixin):
                 found += [] if at is None else [(at, 6)]
             ranges += [patched_range(name, at, length)
                        for name in self.snapshot.names_of(ram_page) for at, length in found]
-        tapes = [bytearray(side) for side in (side1, side2)]
+        tapes = [bytearray(side) for side in sides]
         for data in tapes:
             patches.tramp.serve(data, entries)
-        return bytes(tapes[0]), bytes(tapes[1]), ranges
+        return tuple(bytes(data) for data in tapes), ranges
 
-    def scan(self, side1, side2, blocks):
+    def scan(self, sides, blocks):
         """Patches the scan's findings in the RAM pages, and returns scan.txt's
         text, the patched ranges for the check, and (RAM page, offset) for each
         byte that the restorer fills in (FORMATS.md, Image). With the tape
         service, the text also lists the findings in the unread blocks of the
-        service's tapes side1 and side2, at their offsets in the tape files of
+        service's tapes, at their offsets in the tape files of
         blocks. Without it, the scan looks only for fixed slot values, and
         without a part in page 3, it patches only those."""
         slots, mode, service = self.snapshot.slots, self.mode, self.service
@@ -457,7 +457,7 @@ class Image(ResidentMixin):
             # A finding in an unread block is only listed, and the restorer
             # fills in no byte of the tape, so the stub's patch has no form
             # there.
-            unread = scan_unread(side1, side2, blocks, self.snapshot.num("tapepos"),
+            unread = scan_unread(sides, blocks, self.snapshot.num("tapepos"),
                                  patches.Context(mode.entry_page, slots, ram=False))
             if mode.t0:
                 note = ("# The tape service has no part in page 3, so the code that reaches the tape is only\n"
@@ -631,13 +631,11 @@ class Image(ResidentMixin):
                             ("D_PAGE_HIGH", page * 0x40), ("D_PAGE_SEG", seg)):
             t0[self.field(name)] = value
 
-    def write_positions(self, data, start, pos, real, side1, total):
-        """The tape's position, side 1's end, side 2's end and side 1's start,
-        3 bytes each, in the service's data in data, and outside the mode
-        without a part in page 3 also side 1's end before its padding, real.
-        The tape starts at offset start of the tape segments, and side1 and
-        total are offsets in the tape."""
-        values = {"D_POS": pos, "D_S1END": start + side1, "D_TOTAL": start + total, "D_START": start}
+    def write_positions(self, data, start, pos, real, padded, total):
+        """Write 24-bit positions relative to the code segment. The two
+        cached ends describe side 1 for the original service and the active
+        side for the multi-side service. T0 omits the unpadded end."""
+        values = {"D_POS": pos, "D_S1END": start + padded, "D_TOTAL": start + total, "D_START": start}
         if not self.mode.t0:
             values["D_S1REAL"] = start + real
         for name, value in values.items():
@@ -684,28 +682,62 @@ class Image(ResidentMixin):
                 block[service["E_STOP"] - first] = (self.snapshot.num("ppic") >> 4) & 1
             self.p3.data[first & 0x3FFF:(first & 0x3FFF) + len(block)] = block
 
-    def service_segments(self, side1, side2):
-        """T0, then the code segment and the tape, as 16 KB blocks
-        (docs/internals/service-and-resident.md, Tape service), for the service's tapes side1 and side2.
-        In the mode without a part in page 3, T0 holds the service's data and
-        no code segment comes before the tape."""
+    def write_multi(self, stream, t0, sides):
+        """Add the side table and normalized tapes. Every side ends with
+        padding, even the last one, so TAPIN can finish its last data byte
+        before an automatic rewind or a manual stop."""
+        table = self.field("D_TABLE")
+        if table != len(stream):
+            raise BuildError("the side table must follow the tape service code")
+        stream[self.field("D_COUNT")] = len(sides)
+        # Each row holds three little-endian 24-bit offsets and a VDP colour.
+        stream += bytes((10 * len(sides) + 7) // 8 * 8)
+        start = len(stream)
+        pos = start + self.snapshot.num("tapepos")
+        selected = None
+        for n, (data, offset, colour) in enumerate(zip(sides, tape.side_starts(sides), (3, 9, 7, 13))):
+            if not data:
+                raise BuildError(f"side{n + 1} needs at least one standard block for the tape service")
+            first = start + offset
+            real = first + len(data)
+            end = first + tape.side2_start(len(data))
+            if end > 0xFFFFFF:
+                raise BuildError("tape position does not fit 24 bits")
+            stream += data + bytes(end - real)
+            stream[table:table + 10] = b"".join(v.to_bytes(3, "little") for v in (first, real, end)) + bytes([colour])
+            table += 10
+            if first <= pos < end:
+                selected = n, real, end
+        if selected is None:
+            raise BuildError("the snapshot's tape position is outside the supplied sides")
+        index, real, end = selected
+        self.write_positions(stream, start, pos, real - start, end - start, len(stream) - start)
+        self.write_flash(stream, t0, index, True)
+
+    def service_segments(self, sides):
+        """T0, then the code segment and tape as 16 KB blocks. The compact
+        T0 service has no separate code segment."""
         service, t0_mode = self.service, self.mode.t0
         t0 = self.build_t0()
         stream = bytearray() if t0_mode else bytearray(service.parts["code"])
         if self.program and not t0_mode:
             self.write_call(stream, "resc", self.program)
-        start = len(stream)
-        sides, real, side1_end = tape.both_sides(side1, side2)
-        stream += sides
-        # The service's data is at the start of T0's code in that mode, and
-        # otherwise at the start of the code segment.
-        data = t0 if t0_mode else stream
-        pos = start + self.snapshot.num("tapepos")
-        self.write_positions(data, start, pos, real, side1_end, len(sides))
-        side = 1 if side2 and pos >= start + side1_end else 0
-        self.write_flash(data, t0, side, bool(side2))
-        if t0_mode:
-            self.write_borrowed(t0)
+        if len(sides) > 2:
+            self.write_multi(stream, t0, sides)
+        else:
+            side1, side2 = sides
+            start = len(stream)
+            data_bytes, real, side1_end = tape.both_sides(side1, side2)
+            stream += data_bytes
+            # The service's data is at the start of T0's code in that mode, and
+            # otherwise at the start of the code segment.
+            data = t0 if t0_mode else stream
+            pos = start + self.snapshot.num("tapepos")
+            self.write_positions(data, start, pos, real, side1_end, len(data_bytes))
+            side = 1 if side2 and pos >= start + side1_end else 0
+            self.write_flash(data, t0, side, bool(side2))
+            if t0_mode:
+                self.write_borrowed(t0)
         stream += bytes(-len(stream) % PAGE)
         segs_max = service["T_SEGS_MAX" if t0_mode else "SEGS_MAX"]
         if len(stream) // PAGE > segs_max:
@@ -802,7 +834,7 @@ class Image(ResidentMixin):
         and of the tape's end in the code segment, selected in page 1. ended
         is the addresses in the code segment, selected in page 0, of the two
         jumps that the automatic tape takes at its last side's end: the first
-        with Z for a tape of one side, the second without carry for side 2
+        with Z for a tape of one side, the second without carry for the last side
         (src/tape.inc, wrap). sub0 is the first and last byte of sub0 in page
         3, when place_sub0 put it there."""
         service, mode = self.service, self.mode
@@ -832,9 +864,10 @@ class Image(ResidentMixin):
         return "\n".join(lines) + "\n"
 
 
-def build(snapshot, service_path, game, side1=b"", side2=b"", patch_lines=(), file_blocks=None, resident=None):
+def build(snapshot, service_path, game, side1=b"", side2=b"", patch_lines=(), file_blocks=None, resident=None,
+          extra_sides=()):
     """Builds the image of game, a gamefile.Game, from snapshot, a Snapshot,
-    and returns a Built. side1 and side2 are the bytes of the tape files that
+    and returns a Built. side1, side2 and extra_sides are the bytes of the tape files that
     the capture played (tape.played), and patch_lines the game file's patches
     and the capture's. file_blocks are the blocks of side 1's downloaded file
     that the capture played, for a game file with a start line
@@ -842,21 +875,28 @@ def build(snapshot, service_path, game, side1=b"", side2=b"", patch_lines=(), fi
     None."""
     # state.txt comes first: without it, the folder holds no snapshot.
     state = snapshot.state
-    names = (game.tape, game.side2 or "")
-    # The tape service's tapes of the played files (docs/internals/service-and-resident.md, Tape files).
-    blocks = (tape.read(names[0], side1) if side1 else [], tape.read(names[1], side2) if side2 else [])
+    names = game.sources if game.side2 else (game.tape, "")
+    raw = (side1, side2, *extra_sides)
+    if len(raw) != len(names):
+        raise BuildError("the tape files do not match the game file's sides")
+    blocks = [tape.read(name, data) if data else [] for name, data in zip(names, raw)]
     check_unread(state, blocks, names, game.service == "no")
-    side1, side2 = tape.service(blocks[0]), tape.service(blocks[1])
+    sides = tuple(tape.service(side) for side in blocks)
+    if len(sides) > 2 and service_path == SERVICE:
+        service_path = MULTI_SERVICE
     service = read_service(service_path)
+    if ("D_TABLE" in service.symbols) != (len(sides) > 2):
+        raise BuildError("use MULTI.BIN for three or four sides and SERVICE.BIN for one or two")
     ranges = patch_pages(patch_lines, snapshot)
 
     image = Image(snapshot, service, game)
-    side1, side2, served = image.serve_trampolines(side1, side2)
+    sides, served = image.serve_trampolines(sides)
     ranges += served
     # A patch line's place is in the downloaded file, so scan.txt gives side
     # 1's findings there, and not in the copy from the start line's file on.
-    scanned, scan_ranges, places = image.scan(side1, side2, (blocks[0] if file_blocks is None else file_blocks,
-                                                             blocks[1]))
+    if file_blocks is not None:
+        blocks[0] = file_blocks
+    scanned, scan_ranges, places = image.scan(sides, blocks)
     image.place_tail()
     rescall = ""
     if resident:
@@ -867,7 +907,7 @@ def build(snapshot, service_path, game, side1=b"", side2=b"", patch_lines=(), fi
         ranges += hooked
     segments = []
     if image.mode.service:
-        segments = image.service_segments(side1, side2)
+        segments = image.service_segments(sides)
         if not image.mode.t0:
             image.write_page3_part()
             if image.vectors:
@@ -918,9 +958,10 @@ def write_image(game_arg, machine, tapes_dir, service_path=SERVICE, variant=None
         out = gamefile.out_folder(machine, folder)
         snapshot = Snapshot(os.path.join(out, "snap"))
         captured = snapshot.capture_patches()
-        side1, side2 = tape.played(game, tapes_dir, captured)
-        built = build(snapshot, service_path, game, side1, side2, list(game.patches) + captured,
-                      tape.played_blocks(game, tapes_dir), msx.read_machine(msx.machine_path(machine)).resident)
+        sides = tape.played(game, tapes_dir, captured)
+        built = build(snapshot, service_path, game, *sides[:2], extra_sides=sides[2:],
+                      patch_lines=list(game.patches) + captured, file_blocks=tape.played_blocks(game, tapes_dir),
+                      resident=msx.read_machine(msx.machine_path(machine)).resident)
     except (OSError, gamefile.GameFileError, msx.MachineError, BuildError, SnapshotError, tape.TapeError) as e:
         raise msx.Failure(1, f"build.py: {e}")
     image = gamefile.image_path(machine, folder, game.name)
@@ -948,7 +989,7 @@ def main():
     parser.add_argument("game", help="a folder below games/, or a folder's path, that holds game.txt")
     parser.add_argument("machine", help="a machine file's path below machines/, without .txt")
     parser.add_argument("--tapes", required=True, help="the folder that holds the tape files, CAS or TSX")
-    parser.add_argument("--service", default=SERVICE, help="the SERVICE.BIN to use")
+    parser.add_argument("--service", default=SERVICE, help="the service binary for this tape layout")
     parser.add_argument("--capture", help="the capture variant that capture.py's --capture gave, in place of "
                         "the game file's capture line")
     args = parser.parse_args()

@@ -87,7 +87,7 @@ image     images/phc28s-ram64k-carnivore2/GAUNTLET/GAUNTLET.SNP
 
 `snap` always rebuilds the image while reusing verified tapes in `downloads/`. Download only the games you plan to play rather than bulk-scraping File-Hunter.
 
-If capture reports that the BIOS is waiting in `TAPION` or `TAPIN` at the end of a tape side, check that the dump is complete and that the game file names both sides of a two-sided tape. `TAPION` searches for a header. `TAPIN` reads a byte. The error gives the side, byte position and program counter. For a complete tape, inspect `snap/log.txt` for unexpected load commands or slot switches.
+If capture reports that the BIOS is waiting in `TAPION` or `TAPIN` at the end of a tape side, check that the dump is complete and that the game file names each side in order with `cas` or `tsx`, then `side2`, `side3` and `side4` as needed. `TAPION` searches for a header. `TAPIN` reads a byte. The error gives the side, byte position and program counter. For a complete tape, inspect `snap/log.txt` for unexpected load commands or slot switches.
 
 Point 3 fails if a BIOS read without tape service is already in progress at restore and stays stuck throughout the check. A new read after restore can be a request for a separate save tape. The check prints a note if that read persists through all six samples. In Gnome Ranger or Knight Orc, start with Part 1 unless you have a saved position for the part you loaded.
 

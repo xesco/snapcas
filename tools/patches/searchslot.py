@@ -38,11 +38,11 @@ def find(data, context):
     return []
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: each search's end in the tape files, as
     {side offset}, and the patch's bytes, as searchslot.tcl's settings, and
     searchslot.tcl."""
-    found = [f"{{{side} {offset}}}" for side, data in ((1, side1), (2, side2)) for offset in ends(data)]
+    found = [f"{{{side} {offset}}}" for side, data in enumerate(sides, 1) for offset in ends(data)]
     return (f"set ::searchslot {{{' '.join(found)}}}\n"
             f"set ::searchslot_old {msx.tcl_bytes(OLD)}\n"
             f"set ::searchslot_new {msx.tcl_bytes(NEW)}\n"

@@ -31,7 +31,7 @@ def find(data, context):
             for m in T0_STUB_CODE.finditer(data)]
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """Nothing: the capture runs without T0, so the stub reaches the ROM as
     it must."""
     return ""

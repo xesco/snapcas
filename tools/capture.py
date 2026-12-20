@@ -53,31 +53,22 @@ def load_command(game, data):
     return tape.load_command(tape.service(blocks))
 
 
-def settings(game, machine, tape_path, data, snap, state, side2_path=None, side2=b""):
-    """The Tcl settings. data and side2 are the tape files' bytes, of which
-    the capture uses the tape service's tapes (docs/internals/service-and-resident.md, Tape files). snap
-    is the snapshot's folder, and state starts the names of the capture's
-    savestates."""
+def settings(game, machine, paths, sides, snap, state):
+    """The Tcl settings, including each physical tape path and the positions
+    of its headers in the normalized tape service stream."""
     keys = [(t, key_tcl(kind, value)) for t, kind, value in game.keys]
     tries = list(dict.fromkeys(([game.continue_key] if game.continue_key else []) + ["space", "return"]))
-    command = load_command(game, data)
-    data = tape.service(tape.read(game.tape, data))
-    side2 = tape.service(tape.read(game.side2, side2)) if game.side2 else b""
+    command = load_command(game, sides[0])
+    normalized = [tape.service(tape.read(name, data)) for name, data in zip(game.sources, sides)]
     s = {
         "snap": msx.tcl_word(snap),
         "boot": "{" + msx.boot_steps(machine) + "}",
         # On a machine that boots DOS from its own disk, BASIC comes from DOS.
         "afterboot": "{" + msx.at_prompt(machine, "BASIC", "wait_ok") + "}",
-        "tape": msx.tcl_word(tape_path),
+        "count": str(len(paths)),
         "cmd": msx.tcl_word(command),
         "cload": "1" if command == "CLOAD" else "0",
-        "headers": tcl_list(str(h) for h in tape.headers(data)),
-        "needed": str(tape.needed_end(data)),
-        # Side 2 follows side 1, padded to a multiple of 8 bytes, as in the
-        # tape service's positions.
-        "side2tape": "{}" if side2_path is None else msx.tcl_word(side2_path),
-        "s1len": str(tape.side2_start(len(data))),
-        "headers2": tcl_list(str(h + tape.side2_start(len(data))) for h in tape.headers(side2)),
+        "needed": str(tape.needed_end(normalized[0])),
         "nosvc": "1" if game.service == "no" else "0",
         "subkeep": "1" if game.subslots_keep else "0",
         "width": str(machine.width or 0),
@@ -91,6 +82,10 @@ def settings(game, machine, tape_path, data, snap, state, side2_path=None, side2
         # openMSX's home, whose savestates/ folder holds the savestates.
         "home": msx.tcl_word(msx.home()),
     }
+    for n, (path, data, start) in enumerate(zip(paths, normalized, tape.side_starts(normalized)), 1):
+        s[f"tape{n}"] = msx.tcl_word(path)
+        s[f"start{n}"] = str(start)
+        s[f"headers{n}"] = tcl_list(str(start + h) for h in tape.headers(data))
     return "".join(f"set ::S({k}) {v}\n" for k, v in s.items())
 
 
@@ -100,26 +95,21 @@ def capture_once(game, machine, tape_path, tapes_dir, snapshot, state, found):
     Returns the new patches that the capture stopped with, or None for a
     snapshot. Raises msx.Failure for a capture that fails, and an exception of
     INPUT_ERRORS for an error in the input files."""
-    data, side2 = tape.played(game, tapes_dir, found)
+    sides = tape.played(game, tapes_dir, found)
     shutil.rmtree(snapshot.folder, ignore_errors=True)
     os.makedirs(snapshot.folder)
-    if found or game.start or any(patch.side == 1 for patch in game.patches):
-        # The tape that the capture loads, with the side1 patches.
-        tape_path = snapshot.path("side1" + os.path.splitext(game.tape)[1].lower())
-        with open(tape_path, "wb") as f:
+    paths = []
+    for n, (name, data) in enumerate(zip(game.sources, sides), 1):
+        if n == 1 and not (found or game.start or any(p.side == 1 for p in game.patches)):
+            paths.append(tape_path)
+            continue
+        path = snapshot.path(f"side{n}" + os.path.splitext(name)[1].lower())
+        with open(path, "wb") as f:
             f.write(data)
-    side2_path = None
-    if game.side2:
-        # Side 2, with the side2 patches, for the capture to insert when the
-        # game reads past side 1's end.
-        side2_path = snapshot.path("side2" + os.path.splitext(game.side2)[1].lower())
-        with open(side2_path, "wb") as f:
-            f.write(side2)
-    # The settings, the procedures, the patch kinds, each with its settings
-    # for these tape files, and the start.
-    script = (settings(game, machine, tape_path, data, snapshot.folder, state, side2_path, side2)
+        paths.append(path)
+    script = (settings(game, machine, paths, sides, snapshot.folder, state)
               + msx.tcl("tcl/memory.tcl") + msx.tcl("tcl/capture.tcl")
-              + patches.tcl(data, side2) + "\nsafe step1\n")
+              + patches.tcl(*sides) + "\nsafe step1\n")
     try:
         stderr = msx.run(machine.args, script, timeout=TIMEOUT)
     except Exception as e:
@@ -158,11 +148,11 @@ def capture(game_arg, machine_name, tapes_dir, variant=None):
         variant = variant or game.capture
         machine = msx.read_machine(msx.variant_path(variant) if variant else msx.machine_path(machine_name))
         tape_path = os.path.abspath(os.path.join(tapes_dir, game.tape))
-        data, side2 = tape.played(game, tapes_dir)
-        command = load_command(game, data)
-        first = tape.read(game.tape, data)[:1]
-        if game.side2:
-            tape.read(game.side2, side2)
+        sides = tape.played(game, tapes_dir)
+        command = load_command(game, sides[0])
+        first = tape.read(game.tape, sides[0])[:1]
+        for name, data in zip(game.sources[1:], sides[1:]):
+            tape.read(name, data)
     except INPUT_ERRORS as e:
         raise msx.Failure(1, input_error(e))
     if command is None and first and not first[0].standard:

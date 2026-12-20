@@ -13,7 +13,7 @@ DL       := $(CACHE)/dl
 EMU_HOME := $(CACHE)/openmsx-home
 
 help:
-	@echo "make all       build bin/SNAPCAS.COM and bin/SERVICE.BIN"
+	@echo "make all       build $(BINARIES)"
 	@echo "make firmware  download firmware and build openMSX machine XMLs"
 	@echo "make unit      run pure Python unit tests (no openMSX)"
 	@echo "make test      run full unit + openMSX test suite"
@@ -27,7 +27,7 @@ include mk/test.mk
 # Keep bin/ (tracked in git) and out/cache/.
 clean:
 	rm -rf $(OUT)/test $(SYMBOLS) $(OUT)/service-fc.bin $(OUT)/service-fb.bin $(OUT)/service-cm.bin \
-	  $(OUT)/service-fc.exp $(OUT)/service-fb.exp $(OUT)/service-cm.exp $(OUT)/service.exp $(TEST_GAMES)
+	  $(OUT)/service-fc.exp $(OUT)/service-fb.exp $(OUT)/service-cm.exp $(OUT)/service.exp $(OUT)/multi-*.bin $(OUT)/multi-*.exp $(OUT)/multi.exp $(TEST_GAMES)
 
 .PHONY: help all unit test games firmware clean
 .DELETE_ON_ERROR:

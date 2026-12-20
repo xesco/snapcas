@@ -447,8 +447,8 @@ proc in_code_segment {} {
 }
 # ::C(ended) holds the addresses of the service's two jumps at the end of the
 # tape's last side, in the code segment: the first is taken with Z, for a tape
-# of one side, and the second without carry, for side 2. Side 1's end of a tape
-# with a side 2 takes neither. A build.txt of an older build has none.
+# of one side, and the second without carry for the final side of a longer
+# tape. A build.txt of an older build has none.
 set ::tape_ended 0
 proc at_tape_end {} { set ::tape_ended 1 }
 proc watch_part {} {

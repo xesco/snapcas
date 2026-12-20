@@ -9,10 +9,13 @@ custom/MYGAME/game.txt
 custom/MYGAME/MYGAME.CAS
 ```
 
-A minimal `game.txt` names Side 1 (plus `side2` for two-sided tapes; see [FILES.md](../docs/FILES.md#game-file)):
+Name the first tape in `game.txt`. Add one line for each additional side, up to four in total. For a single tape, keep only the first line of this [game file](../docs/FILES.md#game-file).
 
 ```text
 cas MYGAME.CAS
+side2 LEVELS1.CAS
+side3 LEVELS2.CAS
+side4 LEVELS3.CAS
 ```
 
 Pass `custom/<GAME>` to `snapcas.py`:

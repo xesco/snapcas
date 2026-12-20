@@ -49,7 +49,7 @@ def find(data, context):
     return findings
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """Nothing: in the capture the game reads openMSX's cassette player
     through the BIOS, so its tape code needs no patch."""
     return ""

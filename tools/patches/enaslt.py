@@ -45,11 +45,11 @@ def find(data, context):
     return []
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: each form in the tape files, as {side
     offset old new} with the bytes as numbers, as enaslt.tcl's setting, and
     enaslt.tcl."""
-    has_subslot = SUBSLOT in side1 or SUBSLOT in side2
+    has_subslot = any(SUBSLOT in data for data in sides)
     found = [f"{{{side} {offset} {msx.tcl_bytes(old)} {msx.tcl_bytes(new)}}}"
-             for side, data in ((1, side1), (2, side2)) for offset, old, new in places(data, has_subslot)]
+             for side, data in enumerate(sides, 1) for offset, old, new in places(data, has_subslot)]
     return f"set ::enaslt {{{' '.join(found)}}}\n" + msx.tcl("patches/enaslt.tcl")

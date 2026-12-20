@@ -126,6 +126,21 @@ class EndOfTape(unittest.TestCase):
         self.assertEqual(result.snapshot.num("tapeside"), 2)
         self.assertEqual(result.snapshot.num("tapepos"), tape.side2_start(len(data)) + 8)
 
+    def test_capture_changes_sides_three_times_and_records_the_fourth_position(self):
+        folder = os.path.join(WORK, "games", "end-four")
+        support.game_folder(folder, "cas GAME.CAS\nside2 B.CAS\nside3 C.CAS\nside4 D.CAS\n")
+        # Each TAPION/TAPIN pair reads the next side's single data byte.
+        code = b"".join(bytes.fromhex("CD E1 00 CD E4 00 32") + bytes([n, 0xD0]) for n in range(3))
+        data = support.binary_tape("TEST  ", code + bytes.fromhex("CD E7 00 18 FE"), 0xC000)
+        for name, raw in zip(("GAME", "B", "C", "D"), (data, *(support.cas_file(bytes([i])) for i in (2, 3, 4)))):
+            with open(os.path.join(folder, name + ".CAS"), "wb") as f:
+                f.write(raw)
+        result = support.restore(folder, PHC28S, folder)
+        support.assert_passes(self, result)
+        self.assertEqual(result.snapshot.num("tapeside"), 4)
+        self.assertEqual(result.snapshot.num("tapepos"), tape.side2_start(len(data)) + 2 * 16 + 9)
+        self.assertEqual(result.snapshot.selected_ram(3).data[0x1000:0x1003], bytes([2, 3, 4]))
+
     def test_the_last_side_can_also_be_short(self):
         # Request two bytes from a one-byte block with no service to rewind it.
         code = bytes.fromhex("CD E1 00 CD E4 00 CD E4 00 18 FE")
@@ -264,25 +279,27 @@ result read_error [catch {read_with [expr {$a8 & 0x3F}] 0 -1}]
 result a8_back [expr {[debug read ioports 0xA8] == $a8}]
 
 # The tape position after side 2 goes in, without and with a standard block.
-set ::S(headers) {0 100}
-set ::S(s1len) 208
+set ::S(headers1) {0 100}
+set ::st(side) 1
 set ::st(pos) 208; next_header
 result pos_without_block $::st(pos)
 set ::S(headers2) {208 400}
-set ::st(side2in) 0
+set ::st(side) 1
 set ::st(pos) 208; next_header
 result pos_before_side2 $::st(pos)
-set ::st(side2in) 1
+set ::st(side) 2
 set ::st(pos) 208; next_header
 result pos_with_block $::st(pos)
 
 # TAPIN at a header reads the byte after it, on either side, and elsewhere the
 # byte at the position.
 set ::st(tapin) 0
+set ::st(side) 1
 set ::st(pos) 50; on_tapin
 result tapin_in_a_block $::st(pos)
 set ::st(pos) 100; on_tapin
 result tapin_at_a_header $::st(pos)
+set ::st(side) 2
 set ::st(pos) 400; on_tapin
 result tapin_at_a_header_of_side_2 "$::st(pos) $::st(tapin)"
 
@@ -420,7 +437,7 @@ result patch_line [patch_line 2 0x1F {0x3E 0xFC 0xD3 0xA8} {62 21 211 168}]
 # address and a value once, and none from the main ROM.
 array set ::slots {0 {{} -1} 1 {{} -1} 2 {{} -1} 3 {3 -1}}
 set ::exptbl {0 0 0 0}
-set ::run(tape1) ""; set ::run(tape2) ""
+set ::run(tapes) {}
 set ::run(decisions) {}
 set pc [reg pc]
 reg pc 0x9000
@@ -511,8 +528,7 @@ later 0.1 {
 # 1 and once on side 2.
 RAMSEARCH = r"""
 set search [binary format H* %s]
-set ::run(tape1) "[string repeat x 16]${search}[string repeat x 100]${search}xx"
-set ::run(tape2) "[string repeat x 8]${search}"
+set ::run(tapes) [list "[string repeat x 16]${search}[string repeat x 100]${search}xx" "[string repeat x 8]${search}"]
 set ::run(decisions) {}
 # The C-BIOS machine's RAM is in slot 3, which page 3 selects once the BIOS has
 # started, and its slot 0 holds nothing in page 3: the write selects slot 0
@@ -621,8 +637,8 @@ class Procedures(unittest.TestCase):
             shutil.rmtree(snap, ignore_errors=True)
             os.makedirs(snap)
             settings = {"snap": msx.tcl_word(snap), "home": msx.tcl_word(msx.home()), "state": "snapcas-test",
-                        "boot": "{}", "afterboot": "wait_ok", "tape": "{}", "cmd": "{}", "cload": "0",
-                        "headers": "{}", "needed": "0", "side2tape": "{}", "s1len": "0", "headers2": "{}",
+                        "boot": "{}", "afterboot": "wait_ok", "tape1": "{}", "cmd": "{}", "cload": "0",
+                        "headers1": "{}", "needed": "0", "count": "1",
                         "nosvc": "0", "subkeep": "0", "width": "0", "keys": "{}", "lastkey": "0", "tries": "{}", "snapat": "{}"}
             script = ("".join(f"set ::S({k}) {v}\n" for k, v in settings.items())
                       + msx.tcl("tcl/memory.tcl") + msx.tcl("tcl/capture.tcl") + patches.tcl(b"", b"") + start)

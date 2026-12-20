@@ -46,14 +46,14 @@ def find(data, context):
     return []
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: each form in the tape files' bytes, with
     its side, offset, bytes, copy and whether it copies the subslots, and its
     block's sum byte's offset and value, as pagecopy.tcl's setting, and
     pagecopy.tcl. A TSX file has no CAS blocks, so its forms have no sum
     byte."""
     found = []
-    for side, data in ((1, side1), (2, side2)):
+    for side, data in enumerate(sides, 1):
         blocks = [] if data.startswith(tsx.SIGNATURE) else cas.spans(data)
         for _, pattern, copy, subslots in FORMS:
             for match in pattern.finditer(data):

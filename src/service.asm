@@ -377,12 +377,17 @@ p3_end:
 ; ---- The code segment, which runs in page 0 with interrupts off ----
 ;
 ; Its data, then TAPION and TAPIN. The tape follows it: side 1, padded to a
-; multiple of 8 bytes, then side 2. The position is the offset of the next
+; multiple of 8 bytes, then any later sides. The position is the offset of the next
 ; byte, counted from the start of this segment.
 
 code_start:
         disp 0
 T0MODE  equ 0
+        ifdef MULTISIDE
+MULTI   equ 1
+        else
+MULTI   equ 0
+        endif
         include "tape.inc"
 
 ; Resident call from the code segment for wrapped game IRQs (called via e_run
@@ -411,7 +416,10 @@ resc:
 resc_sp: dw 0                   ; e_run's stack pointer during the call
         ds RES_STACK+RES_SPARE,0
 resc_stack:
-        align 8,0               ; the tape starts at a multiple of 8
+        align 8,0
+        if MULTI
+D_TABLE:                        ; build.py appends one ten-byte record per side
+        endif
         ent
 code_end:
 ; The restorer writes these by service.inc's places.
@@ -428,6 +436,7 @@ t0m_start:
         module t0m
         disp T0_CODE
 T0MODE  equ 1
+MULTI   equ 0
         include "tape.inc"
 ; T0 has no room for the manual tape, so the tape is automatic in this mode
 ; (docs/internals/service-and-resident.md, The manual tape), and TAPIOF and STMOTR have nothing to stop.
@@ -791,6 +800,10 @@ file_end:
         export D_SCREEN
         export D_VDP1
         export D_TWO
+        if MULTI
+        export D_COUNT
+        export D_TABLE
+        endif
         export D_S1REAL
 ; The code segment's two jumps of a tape at its last side's end, for the check.
         export wrap.one

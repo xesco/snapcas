@@ -1,29 +1,60 @@
 # The Way Of The Tiger (忍者タイガー) (1986)(Tomo Soft International)(Tape 1 Side A - Master Program)[BLOAD'CAS-',R]
+
+# Load the matching master tape.
 cas THE-WAY1.CAS
 
-# Load Unarmed Combat from the matching cassette after the master program.
-side2 TWOT11.CAS
+# Load Unarmed Combat.
+side2 THE-WAY.CAS
 
-# Check the master and the fight separately before using either tape.
-sha1 f9bf412416017fad68c8f09bd898f1b1e9dbc775 ffd4fee6d72a8b12558bd1f45f6c9d0866e47c82
+# Load Pole Fighting.
+side3 THE-WAY2.CAS
 
-# Use both sides from the same edition.
-url https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(%E5%BF%8D%E8%80%85%E3%82%BF%E3%82%A4%E3%82%AC%E3%83%BC)%20(1986)(Tomo%20Soft%20International)(Tape%201%20Side%20A%20-%20Master%20Program)%5BBLOAD%27CAS-%27%2CR%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(%E5%BF%8D%E8%80%85%E3%82%BF%E3%82%A4%E3%82%AC%E3%83%BC)%20(1986)(Tomo%20Soft%20International)(Tape%201%20Side%20B%20-%20Unarmed%20Combat).zip
+# Load Samurai Sword Fighting.
+side4 THE-WAYB.CAS
 
-# The 40 KB fight loads up to FFFEh. Put the tape service in the padding at
-# F9C9h to FAC8h, with room for the SX-2 resident calls.
+# Verify each original file before applying any patches.
+sha1 f9bf412416017fad68c8f09bd898f1b1e9dbc775 ffd4fee6d72a8b12558bd1f45f6c9d0866e47c82 300c8cac87bbc10644e9a2dc9f5296aeaf908ea4 8b16302112eea9bb5874d9a5a34c875d7b951860
+
+# Use the four matching archive sources in tape order.
+url https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(%E5%BF%8D%E8%80%85%E3%82%BF%E3%82%A4%E3%82%AC%E3%83%BC)%20(1986)(Tomo%20Soft%20International)(Tape%201%20Side%20A%20-%20Master%20Program)%5BBLOAD%27CAS-%27%2CR%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(%E5%BF%8D%E8%80%85%E3%82%BF%E3%82%A4%E3%82%AC%E3%83%BC)%20(1986)(Tomo%20Soft%20International)(Tape%201%20Side%20B%20-%20Unarmed%20Combat).zip https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(%E5%BF%8D%E8%80%85%E3%82%BF%E3%82%A4%E3%82%AC%E3%83%BC)%20(1986)(Tomo%20Soft%20International)(Tape%202%20Side%20A%20-%20Pole%20Fighting).zip https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(%E5%BF%8D%E8%80%85%E3%82%BF%E3%82%A4%E3%82%AC%E3%83%BC)%20(1986)(Tomo%20Soft%20International)(Tape%202%20Side%20B%20-%20Samurai%20Sword%20Fighting).zip
+
+# Protect the tape service and SX-2 resident calls while loading each fight.
+# The later fights have real data here, so swap it in during play.
 service at F9E1
 
 # Check each store without putting a return address on the stack inside the
 # area being loaded.
 patch page0:3753 02 D9 DD 23 > C3 C0 37 00
 
-# Skip the zero fill over F9C9h to FAC8h. Still checksum each byte and advance
-# IX normally.
-patch page0:37C0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 DF FF FF > 21 37 06 09 30 06 11 00 FF 19 30 01 02 D9 DD 23 C3 57 37
+# Stage F9C9h to FAC8h at 3000h to preserve the tape service throughout the load.
+patch page0:37C0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 DF FF FF > 21 37 05 09 24 20 05 26 30 77 18 01 02 D9 DD 23 C3 57 37
 
-# Start the mixer at B8h so the music at A182h keeps PSG port B as an output.
+# Put the original game data back before entering the fight. Swap again on return.
+patch page0:37D3 FF FF FF FF FF FF > CD D9 37 CD 40 9C
+
+# Exchange the two 256-byte buffers while preserving the game result and registers.
+patch page0:37D9 FF FF FF FF FF FF FF 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 60 9F FF FF > F5 C5 D5 E5 21 00 30 11 C9 F9 06 00 4E 1A 77 79 12 23 13 10 F7 E1 D1 C1 F1 C9
+
+# Use the swap wrapper for the selected fight.
+patch page1:1F8F C3 40 9C > C3 D3 37
+
+# Use the swap wrapper for the demonstration.
+patch page1:1FA2 C3 40 9C > C3 D3 37
+
+# Keep PSG port B as output in fight 1.
 patch side2:41B5 3E 38 32 24 A3 > 3E B8 32 24 A3
 
-# Adjust the XOR checksum for the mixer byte.
+# Update the block XOR for the mixer byte.
 patch side2:A018 90 > 10
+
+# Keep PSG port B as output in fight 2.
+patch side3:4182 3E 38 32 F1 A2 > 3E B8 32 F1 A2
+
+# Update the block XOR for the mixer byte.
+patch side3:A018 A1 > 21
+
+# Keep PSG port B as output in fight 3.
+patch side4:4342 3E 38 32 B1 A4 > 3E B8 32 B1 A4
+
+# Update the block XOR for the mixer byte.
+patch side4:A018 D2 > 52

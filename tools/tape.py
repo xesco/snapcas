@@ -101,6 +101,14 @@ def side2_start(side1_length):
     return side1_length + (-side1_length % 8 or 8)
 
 
+def side_starts(sides):
+    """Start of each normalized side relative to the first tape byte."""
+    start = 0
+    for side in sides:
+        yield start
+        start += side2_start(len(side))
+
+
 def both_sides(side1, side2):
     """The tape service's tape of both sides: side 1, padded with zeros to a
     multiple of 8 bytes, by at least 1 byte when side 2 follows, where TAPIN
@@ -171,46 +179,45 @@ def unread(blocks, seconds):
 
 
 def read_files(game, tapes_dir):
-    """The bytes of the tape files of game, a gamefile.Game: side 1's and
-    side 2's, b"" without a side 2. Check each declared SHA-1 against the
-    original bytes before applying patches or selecting a program. Patches
-    require a SHA-1 for every side."""
-    names = [game.tape] + ([game.side2] if game.side2 else [])
+    """Read each original side and verify its digest before applying patches."""
+    names = game.sources
     if game.patches and len(game.sha1) != len(names):
         raise TapeError(f"{game.folder}/game.txt: patch lines need sha1 lines that match the tape files")
     if len(game.sha1) > len(names):
-        raise TapeError(f"{game.folder}/game.txt: a second SHA-1 needs a side2 line")
-    sides = [b"", b""]
+        raise TapeError(f"{game.folder}/game.txt: more SHA-1s than tape sides")
+    sides = []
     for i, name in enumerate(names):
         path = os.path.join(tapes_dir, name)
         with open(path, "rb") as f:
-            sides[i] = f.read()
+            sides.append(f.read())
         if i < len(game.sha1):
             got = hashlib.sha1(sides[i]).hexdigest()
             if got != game.sha1[i]:
                 raise TapeError(f"{path} has the SHA-1 {got}, and the game file's is {game.sha1[i]}")
-    return sides[0], sides[1]
+    return tuple(sides)
 
 
-def patch_sides(patch_lines, side1, side2):
-    """Side 1 and side 2 with the patch lines of the two sides applied."""
-    sides = [bytearray(side1), bytearray(side2)]
+def patch_sides(patch_lines, sides):
+    """Apply side-relative patches to working copies only."""
+    sides = [bytearray(side) for side in sides]
     for patch in patch_lines:
         if patch.side is not None:
+            if patch.side > len(sides):
+                raise TapeError(f"{patch.where}: patch refers to missing side{patch.side}")
             patch.apply(sides[patch.side - 1])
-    return bytes(sides[0]), bytes(sides[1])
+    return tuple(bytes(side) for side in sides)
 
 
 def played(game, tapes_dir, captured=()):
-    """The bytes of side 1's and side 2's tape files as the capture plays them.
+    """The bytes of all tape files as the capture plays them.
     The game file's patch lines fit the downloaded files, so they come first.
     With a start line, side 1 is then the copy from that file on, and the
     capture's patches, captured, fit the file that it played, so they come last
     (docs/internals/capture.md, A game later on the tape)."""
-    side1, side2 = patch_sides(game.patches, *read_files(game, tapes_dir))
+    sides = patch_sides(game.patches, read_files(game, tapes_dir))
     if game.start:
-        side1 = start_copy(game.tape, side1, game.start)
-    return patch_sides(captured, side1, side2)
+        sides = (start_copy(game.tape, sides[0], game.start), *sides[1:])
+    return patch_sides(captured, sides) if captured else sides
 
 
 def played_blocks(game, tapes_dir):
@@ -219,5 +226,5 @@ def played_blocks(game, tapes_dir):
     line."""
     if not game.start:
         return None
-    side1, _ = patch_sides(game.patches, *read_files(game, tapes_dir))
+    side1 = patch_sides(game.patches, read_files(game, tapes_dir))[0]
     return start_blocks(game.tape, side1, game.start)

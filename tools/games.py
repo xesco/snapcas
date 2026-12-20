@@ -175,7 +175,7 @@ def inputs_hash(machine, name, tools):
         game = gamefile.read_game(folder, machine)
     except gamefile.GameFileError:
         return h.hexdigest()
-    for cas in (game.tape, game.side2):
+    for cas in game.sources:
         if cas and os.path.isfile(os.path.join(gamefile.DOWNLOADS, cas)):
             file_hash(h, os.path.join(gamefile.DOWNLOADS, cas))
     for m in msx.machine_chain(machine):
@@ -318,7 +318,7 @@ def load_games(machine, names):
         except gamefile.GameFileError as e:
             errors[name] = str(e)
             continue
-        missing = [t for t in (game.tape, game.side2) if t and not os.path.isfile(os.path.join(gamefile.DOWNLOADS, t))]
+        missing = [t for t in game.sources if not os.path.isfile(os.path.join(gamefile.DOWNLOADS, t))]
         if missing:
             errors[name] = "no " + " or ".join(missing) + " in downloads/"
     return games, errors

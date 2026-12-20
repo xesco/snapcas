@@ -119,12 +119,12 @@ def find(data, context):
     return []
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: each builder in the tape files, as
     {side offset}, the builder's bytes, and for each pair of the ROM's and
     the RAM's subslots, the patched bytes, as tramp.tcl's settings, and
     tramp.tcl."""
-    found = [f"{{{side} {offset}}}" for side, data in ((1, side1), (2, side2)) for offset in places(data)]
+    found = [f"{{{side} {offset}}}" for side, data in enumerate(sides, 1) for offset in places(data)]
     forms = [f"{rom},{ram} {msx.tcl_bytes(patched(rom, ram))}" for rom in range(4) for ram in range(4)
              if rom != ram]
     return (f"set ::tramp {{{' '.join(found)}}}\n"

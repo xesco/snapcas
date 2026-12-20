@@ -69,8 +69,7 @@ def say(text):
 def tapes(game, folder, log=say):
     """Downloads each side of the game whose file is not in the folder, and
     checks the SHA-1 of each side that is."""
-    sides = [game.tape] + ([game.side2] if game.side2 else [])
-    for i, name in enumerate(sides):
+    for i, name in enumerate(game.sources):
         path = os.path.join(folder, name)
         want = game.sha1[i] if i < len(game.sha1) else None
         if os.path.exists(path):

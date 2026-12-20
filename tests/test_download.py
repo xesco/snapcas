@@ -49,6 +49,18 @@ class Download(unittest.TestCase):
         with open(os.path.join(self.tapes, name), "rb") as f:
             return f.read()
 
+    def test_four_downloads_follow_the_game_files_order(self):
+        contents = [SIDE1, SIDE2, b"third", b"fourth"]
+        for name, data in zip("cd", contents[2:]):
+            self.zips[f"https://example.org/{name}.zip"] = zipped(tape=data)
+        urls = list(self.zips)
+        digests = " ".join(hashlib.sha1(data).hexdigest() for data in contents)
+        game = self.game("cas A.CAS\nside2 B.CAS\nside3 C.CAS\nside4 D.CAS\n"
+                         f"sha1 {digests}\nurl {' '.join(urls)}\n")
+        download.tapes(game, self.tapes, log=lambda text: None)
+        self.assertEqual(self.fetched, urls)
+        self.assertEqual([self.read(name) for name in game.sources], contents)
+
     def test_each_side_is_found_by_its_sha1_and_saved_under_the_game_files_name(self):
         download.tapes(self.two_sides(), self.tapes, log=lambda text: None)
         self.assertEqual(self.read("GAME.CAS"), SIDE1)

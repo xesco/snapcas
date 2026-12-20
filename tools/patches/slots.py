@@ -34,7 +34,7 @@ IXY_DISP = bytes.fromhex(
 RDPRIM = bytes.fromhex("D3 A8 5E 18 03 D3 A8 73")
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: the forms' bytes, as slots.tcl's
     settings, and slots.tcl. The capture reads the tape files itself."""
     return (f"set ::slotcode(load) {msx.tcl_bytes(LOAD)}\n"

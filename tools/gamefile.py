@@ -39,11 +39,11 @@ class Game:
     def __init__(self, folder):
         self.folder = folder
         self.tape = None      # side 1's tape file, from cas or tsx
-        self.side2 = None
+        self.side2 = self.side3 = self.side4 = None
         self.load = None      # the load command, for a tape whose first block is not standard
         self.start = None     # the name of the file on side 1 where the load starts
         self.sha1 = []
-        self.urls = []        # the links to side 1's zip and side 2's, to download them
+        self.urls = []        # one download link per side, in tape order
         self.name = default_name(os.path.basename(os.path.normpath(folder)))
         self.keys = []        # [(time, kind, value)], kind "key" or "text"
         self.continue_key = None
@@ -77,10 +77,15 @@ class Game:
         self.subslots_keep = False
         self.patches = []     # [Patch]
 
+    @property
+    def sources(self):
+        """The tape filenames in playback order."""
+        return tuple(name for name in (self.tape, self.side2, self.side3, self.side4) if name)
+
 
 class Patch:
     """A patch line: where the line is, its place, the old bytes and the new
-    bytes. The place is an offset in a side of the tape, 1 or 2, or in the RAM
+    bytes. The place is an offset in a side of the tape, 1 to 4, or in the RAM
     page that the snapshot selects in a page, 0 to 3. The other of side and
     page is None."""
 
@@ -124,7 +129,7 @@ def read_patch(args, where):
     if not old or len(old) != len(new) or not all(re.fullmatch(r"[0-9A-Fa-f]{2}", b) for b in old + new):
         raise GameFileError(usage)
     ram = re.fullmatch(r"page([0-3]):([0-9A-Fa-f]{1,4})", place)
-    tape = re.fullmatch(r"side([12]):([0-9A-Fa-f]{1,6})", place)
+    tape = re.fullmatch(r"side([1-4]):([0-9A-Fa-f]{1,6})", place)
     side = page = None
     if ram:
         page, offset = int(ram.group(1)), ram.group(2)
@@ -133,7 +138,7 @@ def read_patch(args, where):
     elif tape:
         side, offset = int(tape.group(1)), tape.group(2)
     else:
-        raise GameFileError(f"{where}: {place} is not a place: page<n>:<offset>, side1:<offset> or side2:<offset>")
+        raise GameFileError(f"{where}: {place} is not a place: page<n>:<offset> or side<1-4>:<offset>")
     return Patch(where, side, page, int(offset, 16), bytes.fromhex("".join(old)), bytes.fromhex("".join(new)))
 
 
@@ -345,7 +350,7 @@ def add_capture_line(folder, machine, variant, heading, why):
 
 
 _SINGLE_ARG_KEYS = frozenset(
-    ("cas", "tsx", "side2", "load", "start", "name", "continue", "capture", "rom", "subslots")
+    ("cas", "tsx", "side2", "side3", "side4", "load", "start", "name", "continue", "capture", "rom", "subslots")
 )
 
 
@@ -411,7 +416,9 @@ def _parse_directive(game, key, args, line, file, where, seen):
         if os.path.splitext(args[0])[1].lower() != "." + key:
             raise GameFileError(f"{where}: {key} takes a .{key.upper()} file")
         game.tape = args[0]
-    elif key in ("side2", "capture"):
+    elif key in ("side2", "side3", "side4", "capture"):
+        if key != "capture" and getattr(game, key) is not None:
+            raise GameFileError(f"{where}: duplicate {key} line")
         _check_bare_name(args[0], key, where)
         setattr(game, key, args[0])
     elif key in ("load", "start"):
@@ -421,12 +428,12 @@ def _parse_directive(game, key, args, line, file, where, seen):
             raise GameFileError(f"{where}: {key} holds a character that is not in Latin-1")
         setattr(game, key, args[0])
     elif key == "sha1":
-        if not 1 <= len(args) <= 2 or not all(re.fullmatch(r"[0-9a-f]{40}", a) for a in args):
-            raise GameFileError(f"{where}: sha1 takes one or two 40-digit SHA-1s")
+        if not 1 <= len(args) <= 4 or not all(re.fullmatch(r"[0-9a-f]{40}", a) for a in args):
+            raise GameFileError(f"{where}: sha1 takes one to four 40-digit SHA-1s")
         game.sha1 = args
     elif key == "url":
-        if not 1 <= len(args) <= 2 or not all(re.fullmatch(r"https://\S+\.(zip|ZIP)", a) for a in args):
-            raise GameFileError(f"{where}: url takes one or two https links to zip files")
+        if not 1 <= len(args) <= 4 or not all(re.fullmatch(r"https://\S+\.(zip|ZIP)", a) for a in args):
+            raise GameFileError(f"{where}: url takes one to four https links to zip files")
         game.urls = args
     elif key == "name":
         if not re.fullmatch(r"[A-Z0-9]{1,8}", args[0]):
@@ -481,12 +488,24 @@ def _validate_game(game, folder, path):
     if not game.name:
         raise GameFileError(f"{path}: the folder's name has no letter or digit for the image's name, so the "
                             "game file needs a name line")
-    if game.side2 and os.path.splitext(game.side2)[1].lower() != os.path.splitext(game.tape)[1].lower():
-        raise GameFileError(f"{path}: side2 takes a file of side 1's format")
-    if game.urls and len(game.urls) != (2 if game.side2 else 1):
+    for n, name in enumerate((game.side2, game.side3, game.side4), 2):
+        if not name:
+            continue
+        if n > 2 and not getattr(game, f"side{n - 1}"):
+            raise GameFileError(f"{path}: side{n} needs a side{n - 1} line")
+        if os.path.splitext(name)[1].lower() != os.path.splitext(game.tape)[1].lower():
+            raise GameFileError(f"{path}: side{n} takes a file of side 1's format")
+    if game.side3 and game.service == "t0":
+        raise GameFileError(f"{path}: service t0 supports at most two sides")
+    for patch in game.patches:
+        if patch.side and patch.side > len(game.sources):
+            raise GameFileError(f"{patch.where}: patch refers to missing side{patch.side}")
+    if game.urls and len(game.urls) != len(game.sources):
         raise GameFileError(f"{path}: url takes a link for each side")
     if game.urls and game.sha1 and len(game.sha1) != len(game.urls):
         raise GameFileError(f"{path}: url needs a sha1 for each side")
+    if len(game.sha1) > len(game.sources):
+        raise GameFileError(f"{path}: more SHA-1s than tape sides")
     if game.rom_keep and game.service == "t0":
         raise GameFileError(f"{folder}: rom keep needs the tape service's part of page 3, so it cannot "
                             "go with service t0")

@@ -1,6 +1,6 @@
 # Build & Test
 
-This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `tests/`, or `Makefile`). End users building or playing games do not need to build anything—prebuilt `bin/SNAPCAS.COM` and `bin/SERVICE.BIN` are already committed ([README.md](../README.md)).
+This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `tests/`, or `Makefile`). End users building or playing games do not need to build anything—prebuilt `bin/SNAPCAS.COM`, `bin/SERVICE.BIN` and `bin/MULTI.BIN` are already committed ([README.md](../README.md)).
 
 ## Prerequisites
 
@@ -13,8 +13,8 @@ This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `te
 
 | Folder | Contents |
 |---|---|
-| `src/` | Z80 assembly for `SNAPCAS.COM` and `SERVICE.BIN` (`sjasmplus`) |
-| `bin/` | Prebuilt `SNAPCAS.COM` and `SERVICE.BIN` (tracked in git) |
+| `src/` | Z80 assembly for `SNAPCAS.COM`, `SERVICE.BIN` and `MULTI.BIN` (`sjasmplus`) |
+| `bin/` | Prebuilt `SNAPCAS.COM`, `SERVICE.BIN` and `MULTI.BIN` (tracked in git) |
 | `tools/` | Python pipeline, automatic patchers (`tools/patches/`), and `openMSX` Tcl scripts (`tools/tcl/`) |
 | `machines/` | Shipped machine files, capture variants (`machines/capture/`), and test-only machines (`machines/test/`) |
 | `games/` | Shipped game files (1,546 titles; no tape files) |
@@ -25,7 +25,7 @@ This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `te
 
 | Command | Description |
 |---|---|
-| `make all` | Build `bin/SNAPCAS.COM` and `bin/SERVICE.BIN` (builds `sjasmplus` first if needed). Must produce zero warnings. |
+| `make all` | Build `bin/SNAPCAS.COM`, `bin/SERVICE.BIN` and `bin/MULTI.BIN` (builds `sjasmplus` first if needed). Must produce zero warnings. |
 | `make firmware` | Download cartridge firmware (`SDMAPPER.ROM`, Nextor-only MegaFlashROM flash) and generate `openMSX` machine XMLs (`hbf700p-noexp0`, SX-2 models) in `out/cache/openmsx-home/`. Pass `SX2_BIOS=/path/to/OCM-BIOS.DAT` if `OCM-BIOS.DAT` is not in your system ROMs. |
 | `make unit` | Run the pure Python test tier (~3 seconds; no `openMSX`, no tapes). |
 | `make test` | Run both pure and emulator test tiers (~2–3 minutes; headless `openMSX` + `tests/tapes/`). |
@@ -81,10 +81,12 @@ In addition to the 13 shipped machines in `machines/` (each tested automatically
 - `tests/openmsx-failures.txt` — games that fail identically in plain `openMSX` without `snapcas` (verified with `python3 -I tools/plain.py <GAME> <machine>`).
 - `tests/snapcas-failures.txt` — known `snapcas` limitations or bugs that still need a fix.
 
+The build assembles `src/service.asm` twice. `SERVICE.BIN` preserves the original one- and two-side code. `MULTI.BIN` uses `-DMULTISIDE` for three or four sides. Each binary has its own symbol file in `out/` and its own relocation tables. Only `SNAPCAS.COM` and the images need to go on the MSX card.
+
 ## Releases and versioning
 
 `src/version.inc` defines `MAJOR.MINOR`, year, and author:
 - Bump `MAJOR` when `IMAGE_FORMAT` in `src/service.inc` changes (older `SNAPCAS.COM` refuses newer images).
 - Bump `MINOR` for all other releases.
 
-To release: update `src/version.inc`, run `make all`, commit both, and push git tag `v<MAJOR>.<MINOR>`. `.github/workflows/release.yml` verifies the tag matches `src/version.inc` and publishes both the repository zip and standalone `SNAPCAS.COM`.
+To release: update `src/version.inc`, run `make all`, commit the reviewed changes, and push git tag `v<MAJOR>.<MINOR>`. `.github/workflows/release.yml` verifies the tag matches `src/version.inc` and publishes both the repository zip and standalone `SNAPCAS.COM`.

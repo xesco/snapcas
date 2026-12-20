@@ -183,8 +183,7 @@ proc on_a8 {value} {
 # The tape position goes past the next header at or after it, as TAPION's
 # does.
 proc next_header {} {
-    set headers [expr {[info exists ::st(side2in)] && $::st(side2in) ? [concat $::S(headers) $::S(headers2)] : $::S(headers)}]
-    foreach h $headers {
+    foreach h $::S(headers$::st(side)) {
         if {$h >= $::st(pos)} { set ::st(pos) [expr {$h + 8}]; return }
     }
 }
@@ -196,7 +195,7 @@ proc read_started {call} {
     set sp [reg SP]
     set pc [word_at $sp]
     set ::st(reading) $call
-    set ::st(read_side) $::st(side2in)
+    set ::st(read_side) $::st(side)
     set ::st(return_pc) $pc
     set ::st(return_sp) [expr {($sp + 2) & 0xFFFF}]
     if {![info exists ::run(read_bp,$pc)]} {
@@ -210,8 +209,8 @@ proc read_ended {} {
     unset ::st(reading)
     if {$call ne "TAPIN" || ([reg AF] & 1)} return
     # A TAPIN spanning turn_over returns FFh from the leader. The next
-    # call reads side 2's first data byte (src/tape.inc, tapin).
-    if {$::st(read_side) == $::st(side2in)} { on_tapin }
+    # call reads the new side's first data byte (src/tape.inc, tapin).
+    if {$::st(read_side) == $::st(side)} { on_tapin }
 }
 
 # Each TAPION call's entry is saved as a moment, for the snapshot when it would
@@ -220,9 +219,7 @@ proc on_tapion {} {
     if {!$::S(nosvc)} { moment_save tapion }
     read_started TAPION
     incr ::st(tapion)
-    # A TAPION call at side 1's end, with a side 2: the player turns the tape
-    # over, so side 2 goes in, at its start, and TAPION finds its first header.
-    if {$::S(side2tape) ne "" && !$::st(side2in) && [at_end]} { insert_side2 }
+    if {$::st(side) < $::S(count) && [at_end]} { insert_next_side }
     next_header
     logev "TAPION, tape position $::st(pos)"
 }
@@ -232,26 +229,21 @@ proc on_tapion {} {
 # into the next block without a TAPION call.
 proc on_tapin {} {
     incr ::st(tapin)
-    if {$::st(pos) in $::S(headers) || ([info exists ::st(side2in)] && $::st(side2in) && $::st(pos) in $::S(headers2))} { incr ::st(pos) 8 }
+    if {$::st(pos) in $::S(headers$::st(side))} { incr ::st(pos) 8 }
     incr ::st(pos)
 }
-# Side 2 goes in, at its start in the tape service's tape.
-proc insert_side2 {} {
-    cassetteplayer insert $::S(side2tape)
-    set ::st(side2in) 1
-    set ::st(pos) $::S(s1len)
-    logev "side 2 inserted"
+proc insert_next_side {} {
+    set n [incr ::st(side)]
+    cassetteplayer insert $::S(tape$n)
+    set ::st(pos) $::S(start$n)
+    set ::st(end_wait) ""
+    logev "side $n inserted"
 }
-# A game that reads on past side 1's end, with the motor on and the CPU waiting
-# in the BIOS's tape code, waits for side 2: the player turns the tape over, so
-# side 2 goes in, and the read goes on after side 2's first header, or at side
-# 2's start when it holds no standard block. A motor that a game only switches,
-# with no read, does not turn the tape over. The player is at the end in the
-# last 10 milliseconds of the tape, where TAPIN can still read side 1's last
-# byte, so the wait must last 0.05 seconds: Thunder Blade's loader got side 2's
-# signal for its last block's sum byte, and hung.
+# A read can span a turn while waiting in the BIOS. Wait 0.05 seconds to
+# distinguish this from switching on the motor or reading the last byte.
+# In the last 10 ms Thunder Blade can still be reading a checksum byte.
 proc turn_over {} {
-    if {$::S(side2tape) eq "" || $::st(side2in) || ![motor_on] || ![at_end] || ![in_tape_code [reg PC]]} {
+    if {$::st(side) == $::S(count) || ![motor_on] || ![at_end] || ![in_tape_code [reg PC]]} {
         set ::st(end_wait) ""
         return
     }
@@ -260,7 +252,7 @@ proc turn_over {} {
         return
     }
     if {[now] - $::st(end_wait) < 0.05} { return }
-    insert_side2
+    insert_next_side
     next_header
 }
 
@@ -344,7 +336,7 @@ proc step3 {} {
     set ::st(sel) {}
     set ::st(log) {}
     set ::st(pos) 0
-    set ::st(side2in) 0
+    set ::st(side) 1
     set ::st(tapion) 0
     set ::st(tapin) 0
     set ::st(ran) 0
@@ -353,7 +345,7 @@ proc step3 {} {
     note_selection $::st(a8)
     set ::run(t0) [now]
     run_hooks start
-    cassetteplayer insert $::S(tape)
+    cassetteplayer insert $::S(tape1)
     type "$::S(cmd)\r"
     logev "typed $::S(cmd)"
     step4
@@ -391,10 +383,10 @@ proc step5 {} {
     if {$::S(snapat) eq ""} { poll; return }
     later $::S(snapat) step6
     if {$::S(cload)} { run_after_cload }
-    if {$::S(side2tape) ne ""} { watch_turn }
+    if {$::S(count) > 1} { watch_turn }
 }
 
-# With snapshot at, side 2 still goes in when side 1 runs out.
+# With snapshot at, still change sides when a read reaches the end.
 proc watch_turn {} {
     if {$::run(phase) ne "load"} return
     turn_over
@@ -528,7 +520,7 @@ proc vdp_quiet {} {
 proc step6 {} {
     set ::run(phase) wait
     set ::st(service) [expr {!$::S(nosvc) && $::st(tapion) > 0 && $::st(tapin) > 0 &&
-                             (![side1_read] || $::S(side2tape) ne "")}]
+                             (![side1_read] || $::S(count) > 1)}]
     if {[reg IM] == 2} {
         set v [expr {[reg I] * 256 + 0xFF}]
         set handler [word_at $v]
@@ -573,8 +565,8 @@ proc fallback2 {tries} {
     # A pending read has no way to finish after restore without another
     # side or the service's rewind to TAPION below.
     if {!$::st(service) && $::S(snapat) eq "" && [info exists ::st(reading)] &&
-        ($::S(side2tape) eq "" || $::st(side2in)) && [motor_on] && [at_end] && [in_tape_code $pc]} {
-        set side [expr {$::st(side2in) ? 2 : 1}]
+        ($::st(side) == $::S(count)) && [motor_on] && [at_end] && [in_tape_code $pc]} {
+        set side $::st(side)
         fail "the BIOS is waiting in $::st(reading) at the end of tape side $side, position $::st(pos), PC [hex 4 $pc]"
     }
     if {$::st(service) && [in_tape_code $pc]} {
@@ -628,7 +620,7 @@ proc take_snapshot {{pc {}}} {
     # The player's position and side, for the non-standard blocks that the
     # game has read by its own loader (docs/internals/capture.md, Tape files).
     dict set state tapetime [format %.2f [cassetteplayer getpos]]
-    dict set state tapeside [expr {$::st(side2in) ? 2 : 1}]
+    dict set state tapeside $::st(side)
 
     # The pages selected at the snapshot count as selected during the load.
     note_selection [debug read ioports 0xA8]

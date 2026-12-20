@@ -55,14 +55,25 @@ side2 GAUNTLEB.CAS
 sha1 d9aaa5495dd7d507f1cbdd600ad1c216152ad0a5 d48793329d94266ada63d33c4a2897a85d6400b3
 ```
 
-In shipped files, every directive after `cas`/`tsx`/`side2`/`sha1`/`url`/`name` has a blank line and an explanatory comment above it.
+For a second cassette, keep numbering the sides. [The Way of the Tiger](../games/THE-WAY1/game.txt) uses the master program on Side 1 and one fight on each later side.
+
+```text
+cas THE-WAY1.CAS
+side2 THE-WAY.CAS
+side3 THE-WAY2.CAS
+side4 THE-WAYB.CAS
+```
+
+All files must use the same format. List each additional side once, without gaps. Three or four sides require a tape service with space in page 3 for loads after the snapshot. The compact `service t0` supports up to two sides. See [Tape keys](PLAYING.md#tape-keys) for navigation.
+
+Leave a blank line and an explanatory comment above each new directive in shipped files.
 
 | Key | Value | Default | Typical file |
 |---|---|---|---|
 | `cas` / `tsx` | Side 1 tape filename (`.CAS` or `.TSX`). | Required | `game.txt` |
-| `side2` | Side 2 tape filename (same format as Side 1). | None | `game.txt` |
-| `sha1` | SHA-1 of Side 1, then optional SHA-1 of Side 2. Capture and build verify each declared digest against the original tape before applying patches or selecting a program. Supply a digest for every side with `patch` or `url`. | None | `game.txt` |
-| `url` | HTTPS links to zip files for Side 1 and optional Side 2. Omit for a [locally supplied tape](CLI.md#cita-and-double-dragon-fx4). Encode `'` as `%27`. | None | `game.txt` |
+| `side2`, `side3`, `side4` | One tape filename per line, in playback order. | None | `game.txt` |
+| `sha1` | One to four space-separated SHA-1s in side order, starting with Side 1. Capture and build verify each declared digest against the original tape before applying patches or selecting a program. Supply a digest for every side with `patch` or `url`. | None | `game.txt` |
+| `url` | One HTTPS zip link per side, separated by spaces in side order. Omit for a [locally supplied tape](CLI.md#cita-and-double-dragon-fx4). Encode `'` as `%27`. | None | `game.txt` |
 | `name` | Image stem (`<GAME>`, up to 8 alphanumeric chars). | Uppercase folder name (alphanumeric, max 8) | `game.txt` |
 | `load` | Quoted load command for non-standard first blocks (e.g. `load 'RUN"CAS:"'`). | Auto-detected from first block | `game.txt` |
 | `start` | Filename on Side 1 where loading starts (for compilations, e.g. `start SKY`). | Start of tape | `game.txt` |
@@ -71,7 +82,7 @@ In shipped files, every directive after `cas`/`tsx`/`side2`/`sha1`/`url`/`name` 
 | `snapshot` | `at <seconds>` — take snapshot at a fixed time instead of auto-detecting load end. | Auto-detected | `game.txt` or `<machine>.txt` |
 | `capture` | Capture variant name from the machine's `variant` list. | Target machine | `<machine>.txt` |
 | `service` | `no` (disable tape service), `t0` (no page 3 part), `at <xxE1>` (page 3 entry page `C0E1`–`FEE1`), or `at <xxE1> <code>` (split: 26-byte entries at `xxE1`, 132-byte code at `<code>` in page 3). Explicit `service at` accepts `00h` and unused `C9h` BIOS hooks (`FD9Ah`–`FFC8h`), and with a split `<code>` address may place entries at `FFE1h` over BIOS VDP register copies for games that never call BIOS (e.g. `POWER-DR`). At most one per file. | Auto-selected | `game.txt` or `<machine>.txt` |
-| `patch` | `<place> <old hex...> > <new hex...>` where `<place>` is `page<0-3>:<hex>` (snapshot RAM) or `side1:<hex>` / `side2:<hex>` (tape offset). Repeatable. Requires `sha1`. | None | `game.txt` (slot patches in `<machine>.txt`) |
+| `patch` | `<place> <old hex...> > <new hex...>` where `<place>` is `page<0-3>:<hex>` (snapshot RAM) or `side1:<hex>` through `side4:<hex>` (offset from the start of that original file). Repeatable. Requires `sha1`. | None | `game.txt` (slot patches in `<machine>.txt`) |
 | `rom` | `keep` — keep original ROM in page 0 instead of `T0`; requires the page 3 tape service (invalid with `service t0` or when ROM and DOS mapper share slot 0). | `T0` replaces ROM when allowed | `game.txt` or `<machine>.txt` |
 | `subslots` | `keep` — leave BASIC's RAM subslot register unchanged during capture instead of selecting RAM in all 4 pages ([Capture](internals/capture.md#subslot-setup)). | Select RAM in all pages | `<machine>.txt` |
 | `rescall` | Up to 4 hex interrupt-handler addresses (e.g. `rescall 6010 6120`) to wrap with resident calls, or `no` to omit resident calls. Ignored without `resident`. | Auto | `<machine>.txt` |

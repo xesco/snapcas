@@ -37,12 +37,12 @@ def find(data, context):
     return []
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: each fill in the tape files' bytes,
     with its side, the offset of its count and the count's bytes, and the
     bytes of the patch, as hookfill.tcl's settings, and hookfill.tcl."""
     found = [f"{{{side} {offset} {old.hex()}}}"
-             for side, data in ((1, side1), (2, side2)) for offset, old in places(data)]
+             for side, data in enumerate(sides, 1) for offset, old in places(data)]
     return (f"set ::hookfill {{{' '.join(found)}}}\n"
             f"set ::hookfill_new {msx.tcl_bytes(NEW)}\n"
             + msx.tcl("patches/hookfill.tcl"))

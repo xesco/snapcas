@@ -23,34 +23,37 @@ Use `\` (shown as `¥` on MSX keyboards) for folders—DOS interprets `/` as an 
 
 ## Tape keys
 
-Multi-load games embed the rest of their cassette inside the `.SNP` file. By default, `SNAPCAS.COM` runs the virtual tape automatically: it starts and stops the motor on demand and flips to Side B when Side A finishes.
+Multi-load images contain the tapes needed during play. In automatic mode the reader advances through the sides in order. When a game asks you to rewind or change tapes, hold the shortcut as the game starts its next tape search, then release it. These keys work during tape reads only.
 
-When a game asks you to rewind or flip the cassette, hold one of these keys as the game starts reading:
+| Key | Action |
+|---|---|
+| `GRAPH` | Rewind Side 1 |
+| `CODE` | Rewind Side 2, or Side 1 on a single-sided tape |
+| `CTRL+STOP` | Abort the current read |
 
-| Key | Action | Screen flash |
-|---|---|---|
-| `GRAPH` | Rewind to the start of Side A | Green |
-| `CODE` | Jump to the start of Side B | Red |
-| `CTRL+STOP` | Stop the tape | — |
+**Images with three or four sides** also support these shortcuts. Each press selects one side and rewinds it. The arrows wrap in both directions. For example, on Side 1 of *The Way of the Tiger*, Shift + ← jumps directly to Side 4 for Samurai Sword Fighting.
+
+| Key | Action |
+|---|---|
+| `SHIFT` + `→` | Next side |
+| `SHIFT` + `←` | Previous side |
+| `SHIFT` + `GRAPH` | Rewind the current side |
+
+The screen flashes green for Side 1, red for Side 2, cyan for Side 3 and magenta for Side 4. Automatic playback returns to Side 2 after the last side on a multi-sided tape, so the game can search level tapes again without rereading the master. Use `GRAPH` to return to the master.
+
+Existing images keep their controls. Rebuild either edition of *The Way of the Tiger* (`THE-WAY1` or `THE-WAYA`) and sync the new image to access all three fights.
 
 ## Manual tape mode
 
-Add `/M` to control the virtual cassette manually, like a physical tape deck:
+Add `/M` to pause whenever the game stops the motor or reaches the end of a side.
 
 ```text
 SNAPCAS GAUNTLET /M
 ```
 
-In manual mode, the tape pauses whenever the game stops the motor or finishes a side. On the next tape read, `SNAPCAS` waits for a keypress:
+On the next tape read, press `RETURN` to resume (yellow flash) or advance to the next side. At the end of the last side, select a side to replay. All the shortcuts above work while the tape is waiting. A side selection starts playback from the beginning of that side.
 
-| Key | Action | Screen flash |
-|---|---|---|
-| `RETURN` | Resume playing (advances to Side B at the end of Side A) | Yellow |
-| `GRAPH` | Rewind to the start of Side A and play | Green |
-| `CODE` | Jump to the start of Side B and play | Red |
-| `CTRL+STOP` | Stop the tape | — |
-
-If a game prompts *"rewind the tape and press a key"*, press the game's key first, then press `GRAPH` or `CODE` to start playback. A few images cannot use manual mode; for those, `SNAPCAS` prints a short notice and stays in automatic mode.
+If a game asks you to rewind and press a key, press the game's key first, then use the tape shortcut. A few images cannot use manual mode. For those, `SNAPCAS` prints a notice and stays in automatic mode.
 
 ## Troubleshooting
 

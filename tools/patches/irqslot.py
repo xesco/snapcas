@@ -39,13 +39,13 @@ def find(data, context):
     return []
 
 
-def tcl(side1, side2):
+def tcl(*sides):
     """The kind's Tcl for the capture: each handler in the tape files' bytes,
     with its side, the offset of its LD A,(copy) and that instruction's
     bytes, and the bytes of the patch, as irqslot.tcl's settings, and
     irqslot.tcl."""
     found = [f"{{{side} {offset} {old.hex()}}}"
-             for side, data in ((1, side1), (2, side2)) for offset, old in places(data)]
+             for side, data in enumerate(sides, 1) for offset, old in places(data)]
     return (f"set ::irqslot {{{' '.join(found)}}}\n"
             f"set ::irqslot_new {msx.tcl_bytes(NEW)}\n"
             + msx.tcl("patches/irqslot.tcl"))

@@ -296,7 +296,7 @@ class Synthetic(unittest.TestCase):
                              **{"mapper3-x": "20"})
         side1 = CAS_HEADER + b"\xD0" * 10 + b"GAME  " + CAS_HEADER + new
         image = build.Image(Snapshot(snap), build.read_service(SERVICE), self.game())
-        tape1, _, ranges = image.serve_trampolines(side1, b"")
+        (tape1, _), ranges = image.serve_trampolines((side1, b""))
         served = bytearray(new)
         patches.tramp.serve(served, 0xFC)
         self.assertEqual(image.snapshot.selected_ram(0).data[0x100:0x100 + len(new)], served)
@@ -873,6 +873,8 @@ class ServicePart(unittest.TestCase):
         self.assertEqual((t0, t0.t0), (build.Mode(True, None, 2), True))
         full = {"3-x-3-0": b"\x01" * build.PAGE}
         self.assertEqual(mode(a_game(), service=True, ram=full), build.Mode(True, None, 2))
+        with self.assertRaisesRegex(build.BuildError, "T0 supports at most two sides"):
+            mode(a_game(side2="B.CAS", side3="C.CAS"), service=True, ram=full)
         self.assertEqual(mode(a_game("t0"), service=True, mapper=False), build.Mode(True, None, 2))
         only_page_1 = {"3-x-1-2": bytes(build.PAGE), "1-x-2-x": bytes(build.PAGE), "1-x-3-x": bytes(build.PAGE)}
         self.assertEqual(mode(a_game("t0"), service=True, ram=only_page_1, a8="5C", **{"mapper3-x": "20"}),
@@ -936,6 +938,43 @@ class Service(unittest.TestCase):
     def built(self, game=None, side1=support.BASIC_TAPE, side2=b"", patch_lines=(), **options):
         self.snapshot = Snapshot(support.snapshot(support.temp(self), **dict({"service": True}, **options)))
         return build.build(self.snapshot, SERVICE, game or a_game(), side1, side2, patch_lines)
+
+    def test_four_sides_use_24_bit_positions_and_the_current_sides_bounds(self):
+        game = a_game(side2="B.CAS", side3="C.CAS", side4="D.CAS")
+        # A long aligned side needs eight padding bytes. Resume on side 3.
+        sides = [support.cas_file(block) for block in (bytes(65528), b"b", b"ccc", b"dddd")]
+        starts = [0, 65544, 65560, 65576]
+        snap = Snapshot(support.snapshot(support.temp(self), service=True, tapeside="3", tapepos="010020"))
+        built = build.build(snap, SERVICE, game, *sides[:2], extra_sides=sides[2:])
+        code = b"".join(built.data[4:])
+        service = build.read_service(build.MULTI_SERVICE)
+        self.assertEqual(service.mark, support.service().mark)
+        self.assertEqual(len(service.parts["page3"]), len(support.service().parts["page3"]))
+        self.assertEqual(support.symbols("multi")["D_MODE"], support.symbols("service")["D_MODE"])
+        self.assertEqual(code[service["D_SIDE"]], 2)
+        self.assertEqual(code[service["D_COUNT"]], 4)
+        table = service["D_TABLE"]
+        start = table + 40
+        for n, (pos, data, colour) in enumerate(zip(starts, sides, (3, 9, 7, 13))):
+            a = start + pos
+            b = start + (starts + [65592])[n + 1]
+            row = code[table + n * 10:table + n * 10 + 10]
+            self.assertEqual(row, b"".join(x.to_bytes(3, "little") for x in (a, a + len(data), b)) + bytes([colour]))
+            self.assertEqual(code[a:b], data + bytes(b - a - len(data)))
+        for key, offset in (("D_POS", 65568), ("D_S1REAL", 65571), ("D_S1END", 65576), ("D_TOTAL", 65592)):
+            self.assertEqual(code[service[key]:service[key] + 3], (start + offset).to_bytes(3, "little"))
+
+    def test_unread_findings_have_side_relative_offsets_after_resume(self):
+        game = a_game(side2="B.CAS", side3="C.CAS", side4="D.CAS")
+        block = support.cas_file(bytes.fromhex("CD E1 00"))
+        snap = Snapshot(support.snapshot(support.temp(self), service=True, tapeside="3", tapepos="000029"))
+        built = build.build(snap, SERVICE, game, block, block, extra_sides=(block, block))
+        self.assertNotIn("side2:", built.scan)
+        self.assertNotIn("side3:", built.scan)
+        self.assertIn("side4:0008", built.scan)
+        with self.assertRaisesRegex(build.BuildError, "outside the supplied sides"):
+            stale = Snapshot(support.snapshot(support.temp(self), service=True, tapepos="010000"))
+            build.build(stale, SERVICE, game, block, block, extra_sides=(block, block))
 
     def test_the_records_are_the_ram_pages_then_vram_then_the_service_segments(self):
         built = self.built(tapepos="000010", fc="07", ppic="50")

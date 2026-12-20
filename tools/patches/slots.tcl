@@ -10,8 +10,10 @@
 # Step 3's part: the slot map, and the tape files that a patch must occur in.
 proc slot_start {} {
     slot_map
-    set ::run(tape1) [read_binary $::S(tape)]
-    set ::run(tape2) [expr {$::S(side2tape) eq "" ? "" : [read_binary $::S(side2tape)]}]
+    set ::run(tapes) {}
+    for {set n 1} {$n <= $::S(count)} {incr n} {
+        lappend ::run(tapes) [read_binary $::S(tape$n)]
+    }
 }
 hook start slot_start
 
@@ -120,7 +122,9 @@ proc in_main_rom {pc a8} { expr {$pc < 0x4000 && ($a8 & 3) == ([exptbl 0] & 3)} 
 # Each place of bytes in the tape files, as {side offset}.
 proc tape_find {bytes} {
     set found {}
-    foreach side {1 2} data [list $::run(tape1) $::run(tape2)] {
+    set side 0
+    foreach data $::run(tapes) {
+        incr side
         set i 0
         while {[set j [string first $bytes $data $i]] >= 0} {
             lappend found [list $side $j]

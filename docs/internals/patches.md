@@ -7,7 +7,7 @@ This document catalogs the automatic patchers in `tools/patches/` that fix recur
 `snapcas` follows a strict rule: individual game bugs are fixed in `games/<GAME>/`, while patterns repeating across many tapes are fixed once in `tools/patches/`. Each patcher is self-contained (a Python module plus an optional `.tcl` watch fragment) and reports findings via `tools/patches/finding.py`.
 
 Patchers run at two points:
-- **During capture:** Watchpoints in `capture.tcl` detect broken instructions as they execute, rewrite the matching bytes in `side1.cas` (preserving block checksums where applicable), record the patch in `snap/patches.txt`, and restart capture cleanly on the patched tape.
+- **During capture:** Watchpoints in `capture.tcl` detect broken instructions as they execute, rewrite the matching bytes in working copies of the affected sides (preserving block checksums where applicable), record the patch in `snap/patches.txt`, and restart capture cleanly on the patched tape.
 - **During build (`scan`):** `tools/build.py` scans the snapshot's RAM pages (applying patches automatically) and unread tape blocks (listing findings in `scan.txt` for manual review when a block checksum might exist).
 
 ## Patcher catalog
@@ -37,6 +37,6 @@ When a loader writes to port `A8h` or calls `WSLREG` (`013Bh`), each 2-bit field
 
 `tools/patches/__init__.py` collects all active capture patchers for the target machine:
 1. `capture.py` injects each patcher's `.tcl` watchpoint into `capture.tcl` before starting the load.
-2. When a watchpoint triggers, `capture.tcl` writes the resulting `patch side1:...` lines directly to `snap/newpatch.txt` and exits `openMSX`.
+2. When a watchpoint triggers, `capture.tcl` writes the resulting side-relative `patch sideN:...` lines directly to `snap/newpatch.txt` and exits `openMSX`.
 3. `capture.py` reads `snap/newpatch.txt`, appends the patches, and re-runs the capture from a clean boot on the patched tape (recording all applied patches in `snap/patches.txt`).
 4. Any write that no patcher recognizes is logged once per `(PC, value)` in `snap/log.txt` as `for a patch line` so a contributor can add a manual patch to the game file.
