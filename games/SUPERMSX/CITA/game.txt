@@ -1,0 +1,10 @@
+# Cita (Super MSX n.15), the Italian edition of Monkey Academy.
+
+# The individual dump includes the full 16 KB game block missing on the compilation.
+cas CITA.CAS
+
+# Verify the separate tape in cas_divisi_15.zip before capture.
+sha1 20f4f5fd0a419174f803d4569932eaf95674fe0f
+
+# Use Edicola 8 bit's individual tapes for issue 15. The compilation cuts Cita short.
+url https://www.edicola8bit.com/media/super_msx/msx/program/cas_divisi_15.zip

@@ -263,13 +263,26 @@ class MachineFile(Folder):
 
 
 class ShippedGameFiles(unittest.TestCase):
-    def test_each_game_file_links_its_zips_on_file_hunter(self):
-        for name in gamefile.game_names():
+    def test_shipped_tape_sources(self):
+        names = gamefile.game_names()
+        self.assertIn("DDFX", names)
+        self.assertIn("SUPERMSX/CITA", names)
+        for name in names:
             with self.subTest(game=name):
                 game = gamefile.read_game(os.path.join(GAMES, name))
-                self.assertTrue(game.urls)
-                for url in game.urls:
-                    self.assertTrue(url.startswith("https://download.file-hunter.com/Games/MSX1/CAS/"), url)
+                if name == "DDFX":
+                    # FX distributes the repaired cassette as a standalone file.
+                    self.assertEqual(game.urls, [])
+                    self.assertEqual(game.tape, "DDFX.CAS")
+                    self.assertEqual(game.sha1, ["a608d5350ccd6553e259d36743077614a0b3aee0"])
+                elif name == "SUPERMSX/CITA":
+                    self.assertEqual(game.urls, [
+                        "https://www.edicola8bit.com/media/super_msx/msx/program/cas_divisi_15.zip"])
+                    self.assertEqual(game.sha1, ["20f4f5fd0a419174f803d4569932eaf95674fe0f"])
+                else:
+                    self.assertTrue(game.urls)
+                    for url in game.urls:
+                        self.assertTrue(url.startswith("https://download.file-hunter.com/Games/MSX1/CAS/"), url)
 
     def test_every_game_file_reads_on_each_machine(self):
         for name in gamefile.game_names():

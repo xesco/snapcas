@@ -1,5 +1,5 @@
 # Galassia, the third game on the tape Super MSX n.15 (ottobre 1988) - cas_15 /
-# SUPER15A.CAS, after Cita, whose dump is broken and has no game file.
+# SUPER15A.CAS, after Cita. Its complete individual tape is in SUPERMSX/CITA.
 # It is a copy of Galaxian (Namco), as edicola8bit lists it. It also has a dump of
 # its own (games/GALAXIAN). Source:
 # https://www.edicola8bit.com/giochi?collana=super_msx&console=msx&id=15

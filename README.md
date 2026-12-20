@@ -2,7 +2,7 @@
 
 Play MSX cassette games straight from a disk or SD card—no tape deck needed. `snapcas` loads a `.CAS` tape inside `openMSX` configured to match your real MSX, snapshots the running game into a single `.SNP` image, and restores it on real hardware with `SNAPCAS.COM`.
 
-It ships definitions for **1,544 games** across **13 MSX configurations**, and works with your own `.CAS` files too. Tape files are not stored in this repository; `snapcas` downloads them on demand from [File-Hunter](https://download.file-hunter.com).
+It ships definitions for **1,546 games** across **13 MSX configurations**, and works with your own `.CAS` files too. Most tapes download on demand from [File-Hunter](https://download.file-hunter.com). [Cita and Double Dragon FX4](docs/CLI.md#cita-and-double-dragon-fx4) use other sources.
 
 ## How it works
 

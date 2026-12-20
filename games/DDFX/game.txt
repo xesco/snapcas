@@ -1,0 +1,13 @@
+# Double Dragon (FX4 repair with Fernando García’s reconstructed last mission)
+
+# Save Double Dragon-FX4.cas as downloads/DDFX.CAS. FX publishes a standalone
+# tape with the reconstructed final mission, which is absent from DOUBLE88.
+# https://msxfx.blogspot.com/2015/06/nuevo-parcheo-double-dragon.html?m=0
+cas DDFX.CAS
+
+# Pin the exact FX4 edition for compatibility checks.
+sha1 a608d5350ccd6553e259d36743077614a0b3aee0
+
+# Missions load at 9056h through E14Bh and overwrite the service at C1E1h.
+# Keep the loader in unused RAM above the mission data.
+service at F9E1

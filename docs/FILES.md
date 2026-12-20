@@ -62,7 +62,7 @@ In shipped files, every directive after `cas`/`tsx`/`side2`/`sha1`/`url`/`name` 
 | `cas` / `tsx` | Side 1 tape filename (`.CAS` or `.TSX`). | Required | `game.txt` |
 | `side2` | Side 2 tape filename (same format as Side 1). | None | `game.txt` |
 | `sha1` | SHA-1 of Side 1, then optional SHA-1 of Side 2. Capture and build verify each declared digest against the original tape before applying patches or selecting a program. Supply a digest for every side with `patch` or `url`. | None | `game.txt` |
-| `url` | HTTPS URL(s) to File-Hunter zip(s) for Side 1 (and Side 2). Encode `'` as `%27`. | None | `game.txt` |
+| `url` | HTTPS links to zip files for Side 1 and optional Side 2. Omit for a [locally supplied tape](CLI.md#cita-and-double-dragon-fx4). Encode `'` as `%27`. | None | `game.txt` |
 | `name` | Image stem (`<GAME>`, up to 8 alphanumeric chars). | Uppercase folder name (alphanumeric, max 8) | `game.txt` |
 | `load` | Quoted load command for non-standard first blocks (e.g. `load 'RUN"CAS:"'`). | Auto-detected from first block | `game.txt` |
 | `start` | Filename on Side 1 where loading starts (for compilations, e.g. `start SKY`). | Start of tape | `game.txt` |

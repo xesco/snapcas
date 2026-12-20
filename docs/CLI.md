@@ -65,7 +65,7 @@ Builds `images/<machine>/<game>/<GAME>.SNP` for `<game>` (case-insensitive, e.g.
 | `--dos <dir>` | Override the DOS directory used by `--check` (default: the machine's folder in `dos/`). Requires `--check`. |
 
 Execution flow:
-1. **Download (shipped games only):** Downloads missing tape zips from File-Hunter into `downloads/`, extracts each side matching the SHA-1 in `game.txt`, and verifies cached files before reusing them. Custom games (`custom/<GAME>`) read local files only.
+1. **Download (shipped games only):** Checks cached tapes in `downloads/` against the SHA-1 in `game.txt`. For a missing tape with a `url` line, downloads the zip and saves the matching member. Most games use File-Hunter. See [Cita and Double Dragon FX4](#cita-and-double-dragon-fx4) for the exceptions. Custom games (`custom/<GAME>`) read local files only.
 2. **Capture and build:** Loads the game in headless `openMSX` and packs the `.SNP` image. If a step fails and the game has no `capture` line, `snap` automatically retries each capture variant declared in the machine file and prints the `capture <variant>` line to add if one succeeds.
 3. **Check (`--check`):** Boots DOS (downloading Nextor 2.1.0 into `dos/nextor/` automatically when needed), runs `SNAPCAS.COM`, and evaluates all four checks.
 
@@ -90,6 +90,17 @@ image     images/phc28s-ram64k-carnivore2/GAUNTLET/GAUNTLET.SNP
 If capture reports that the BIOS is waiting in `TAPION` or `TAPIN` at the end of a tape side, check that the dump is complete and that the game file names both sides of a two-sided tape. `TAPION` searches for a header. `TAPIN` reads a byte. The error gives the side, byte position and program counter. For a complete tape, inspect `snap/log.txt` for unexpected load commands or slot switches.
 
 Point 3 fails if a BIOS read without tape service is already in progress at restore and stays stuck throughout the check. A new read after restore can be a request for a separate save tape. The check prints a note if that read persists through all six samples. In Gnome Ranger or Knight Orc, start with Part 1 unless you have a saved position for the part you loaded.
+
+### Cita and Double Dragon FX4
+
+**Cita** uses the individual cassette in [Edicola 8 bit’s Super MSX issue 15](https://www.edicola8bit.com/giochi?collana=super_msx&console=msx&id=15). The combined cassette cuts the game short. Run `./snapcas.py list --all Cita` to see the compilation entry. The first command below downloads it automatically.
+
+**Double Dragon FX4** includes the final mission reconstructed by Fernando García. The original `DOUBLE88` edition stops after mission 6. Download `Double Dragon-FX4.cas` from [FX’s repair notes](https://msxfx.blogspot.com/2015/06/nuevo-parcheo-double-dragon.html?m=0) and save it as `downloads/DDFX.CAS` before running the second command. The tool verifies the cassette against the checksum in [DDFX’s game file](../games/DDFX/game.txt).
+
+```sh
+./snapcas.py snap SUPERMSX/CITA phc28s-ram64k-carnivore2 --check
+./snapcas.py snap DDFX phc28s-ram64k-carnivore2 --check
+```
 
 ## sync
 

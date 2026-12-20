@@ -1,0 +1,8 @@
+# SX-2 with the Extra-Mapper in subslot 0-1.
+
+# BASIC's POKE -1 maps RAM over the BIOS in slot 0 before BLOAD can run.
+# Turn line 35 into a comment on this model and let the binary loader find RAM.
+patch side1:88 50 4F 4B 45 > 52 45 4D 20
+
+# Keep the loader from choosing the mapper reserved by SX2RES in slot 3-0.
+capture sx2-extramapper-noram30

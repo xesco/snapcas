@@ -141,3 +141,4 @@ patch side1:25C66 21 80 E9 > 21 80 21
 
 # Side 2 has a zero-filled header instead of mission 7. Both the CAS and TSX
 # copies have the same data. The game rejects the header after mission 6.
+# Use DDFX for the FX edition with the reconstructed final mission.

@@ -17,7 +17,7 @@ This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `te
 | `bin/` | Prebuilt `SNAPCAS.COM` and `SERVICE.BIN` (tracked in git) |
 | `tools/` | Python pipeline, automatic patchers (`tools/patches/`), and `openMSX` Tcl scripts (`tools/tcl/`) |
 | `machines/` | Shipped machine files, capture variants (`machines/capture/`), and test-only machines (`machines/test/`) |
-| `games/` | Shipped game files (1,544 titles; no tape files) |
+| `games/` | Shipped game files (1,546 titles; no tape files) |
 | `tests/` | Unit and emulator tests, test runner (`tests/run.py`), small test tapes (`tests/tapes/`), and failure lists |
 | `custom/`, `dos/`, `downloads/`, `images/`, `out/` | Local working directories ignored by git |
 
@@ -29,7 +29,7 @@ This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `te
 | `make firmware` | Download cartridge firmware (`SDMAPPER.ROM`, Nextor-only MegaFlashROM flash) and generate `openMSX` machine XMLs (`hbf700p-noexp0`, SX-2 models) in `out/cache/openmsx-home/`. Pass `SX2_BIOS=/path/to/OCM-BIOS.DAT` if `OCM-BIOS.DAT` is not in your system ROMs. |
 | `make unit` | Run the pure Python test tier (~3 seconds; no `openMSX`, no tapes). |
 | `make test` | Run both pure and emulator test tiers (~2–3 minutes; headless `openMSX` + `tests/tapes/`). |
-| `make games` | Build and check all 1,544 games in `games/` for one machine using cached tapes in `downloads/` (never downloads). Writes results to `out/games/<machine>.txt` and passing `.SNP` files to `images/<machine>/`. |
+| `make games` | Build and check all 1,546 games in `games/` for one machine using cached tapes in `downloads/` (never downloads). Writes results to `out/games/<machine>.txt` and passing `.SNP` files to `images/<machine>/`. |
 | `make clean` | Remove `out/test/` and intermediate build artifacts while keeping `bin/` and caches. |
 
 ### `make games` options
