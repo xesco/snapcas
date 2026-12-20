@@ -1,0 +1,6 @@
+# Lines for the Panasonic FS-A1 with a MegaFlashROM SCC+ SD.
+
+# With the MegaFlashROM installed, the game selects slot 3 for pages 1 and 2
+# but leaves page 3 in the mapper. The CPU runs FFh bytes on restore. Capture
+# on the bare FS-A1 to keep all three pages in internal RAM.
+capture fsa1

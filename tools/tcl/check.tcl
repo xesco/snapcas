@@ -177,7 +177,12 @@ proc at_tail {} {
     set ::restored [machine_info time]
     watch_rescall
     watch_rescode
-    for_point 3 watch_reset
+    for_point 3 {
+        watch_reset
+        # At the tail's JP the registers and slots are restored. The
+        # game's PC is still the target of that jump.
+        set ::tape_at_restore [tape_wait_jiffy [want pc]]
+    }
     watch_rst38
     press_keys
     later 10 point2
@@ -200,7 +205,10 @@ proc press_keys {} {
 proc point2 {} {
     incr ::n
     savestate "$::C(state)-[expr {$::n * 10}]s"
-    for_point 3 look_for_boot
+    for_point 3 {
+        look_for_boot
+        lappend ::tape_wait [tape_wait_jiffy [reg PC]]
+    }
     for_point 4 look_for_error
     if {$::n < 6} { later 10 point2; return }
     write_point2
@@ -294,9 +302,9 @@ proc write_rescall {} {
     close $f
 }
 
-# Point 3: fail on reboot (SNAPCAS.COM restarting or BIOS boot screen at 2+
-# savestates). Intentional resets are logged via a BP at main ROM's reset target
-# (resolved through EXPTBL) but do not fail by themselves.
+# Point 3: fail on reboots, crashes and stalled tape reads. Intentional resets
+# are logged via a BP at the main ROM's reset target (resolved through EXPTBL)
+# but do not fail by themselves.
 set ::resets {}
 set ::reboots {}
 proc after_restore {} { format %.1f [expr {[machine_info time] - $::restored}] }
@@ -310,6 +318,15 @@ proc look_for_boot {} {
     if {[regexp {MSX +system} [screen]]} {
         lappend ::boots "the screen shows the BIOS's boot screen [after_restore] seconds after the restore"
     }
+}
+# JIFFY during a BIOS read without a tape service, or an empty string
+# outside such a read. For a helper, only count a direct return to the
+# reader. A deeper word could be unrelated.
+set ::tape_wait {}
+proc tape_wait_jiffy {pc} {
+    if {$::C(service) || ![motor_on] || ([reg IFF] & 1)} { return "" }
+    if {![page0_selects [exptbl 0] subslot_reg] || ![in_bios_tape $pc 0x1A63 1]} { return "" }
+    return [word_at 0xFC9E]
 }
 proc watch_reset {} {
     lassign [slot_parts [exptbl 0]] ps ss
@@ -371,10 +388,21 @@ proc write_point3 {} {
     if {$::rst38 > $::RST38_MAX} {
         lappend ::reboots "the CPU runs FFh bytes, RST 38h, $::rst38 times in [after_restore] seconds, as after a crash"
     }
+    # Fail only a read already stalled at restore. A new read can be the
+    # game's request for the player's saved position on a separate tape.
+    set tape_note {}
+    set jiffy [lindex $::tape_wait 0]
+    if {$jiffy ne "" && [llength [lsort -unique $::tape_wait]] == 1} {
+        if {$::tape_at_restore eq $jiffy} {
+            lappend ::reboots "the BIOS is waiting for tape data at all $::n samples with no tape service and JIFFY unchanged since restore"
+        } else {
+            lappend tape_note "the BIOS is waiting for tape data after restore at all $::n samples. Check whether the game asks for a saved position."
+        }
+    }
     set failed [expr {[llength $::reboots] || [llength $::boots] >= 2}]
     set f [open $::C(report) a]
     puts $f [expr {$failed ? "point 3: fail" : "point 3: pass"}]
-    foreach line [concat $::reboots $::boots $::resets] { puts $f "  $line" }
+    foreach line [concat $::reboots $::boots $::resets $tape_note] { puts $f "  $line" }
     close $f
 }
 

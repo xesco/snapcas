@@ -42,7 +42,9 @@ This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `te
 | `FULL=1` | Incremental | Ignore cached hashes and rebuild every game from scratch. |
 | `SNAPCAS_KEYS=1` | Unset | Inject gameplay-start keys (`Space`, `0`, `1`, `Space`) during the 60-second check. |
 
-`make games` caches capture (`snap/.hash`) and build/check hashes separately so code or check-only changes reuse valid snapshots when possible ([Restorer & Check](internals/restorer-and-check.md#batch-runner)). `Ctrl-C` stops cleanly and preserves finished results.
+`make games` skips a passing game only when its inputs and the published `.SNP` match the [cached result](internals/restorer-and-check.md#batch-runner). If the image is missing or changed, the runner rebuilds and checks it, reusing a valid snapshot when possible. Older cache entries without an image digest need a new check. Press `Ctrl-C` to stop and rerun the same command to resume.
+
+Capture and build verify each tape side against its declared SHA-1, including when rebuilding from a snapshot. If a tape differs, the error shows its filename and both digests. The batch leaves the tape and any previously published image in place.
 
 ## Test tiers
 

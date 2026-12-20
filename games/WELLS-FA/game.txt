@@ -2,3 +2,7 @@
 cas WELLS-FA.CAS
 sha1 0f87b1c72a14f2ccc2bec325b92edaaa145a143e
 url https://download.file-hunter.com/Games/MSX1/CAS/Wells%20%26%20Fargo%20(1988)(Topo%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# Include bit 7 in the first channel mask so the mixer keeps port A as input
+# and port B as output.
+patch page3:2245 16 09 3A D0 E3 > 16 89 3A D0 E3

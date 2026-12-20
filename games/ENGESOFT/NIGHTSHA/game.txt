@@ -3,3 +3,8 @@
 cas ENGESOFT.CAS
 sha1 8d457d66337edaea908fa769518292ba7c5d51ca
 url https://download.file-hunter.com/Games/MSX1/CAS/Engesoft%20msxf-07.zip
+
+# The sound table at 5C56h sends 38h to PSG register 7 through the loop at
+# 5C66h. Use B8h to keep port B as an output while the same tone channels
+# play.
+patch page1:1C56 07 38 0B 00 > 07 B8 0B 00

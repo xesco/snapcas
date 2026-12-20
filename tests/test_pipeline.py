@@ -96,7 +96,7 @@ class Pipeline(unittest.TestCase):
     def test_the_program_prints_the_result_that_the_games_run_reads(self):
         result = pipeline.Result("check", 3, "point 3: fail:  the machine rebooted", False, None, None)
         self.assertEqual(pipeline.read_result(0, json.dumps(result._asdict()) + "\n", ""), result)
-        passed = pipeline.Result(None, 0, pipeline.PASS, False, "vg8020", "/images/GAME.SNP")
+        passed = pipeline.Result(None, 0, pipeline.PASS, False, "vg8020", "/images/GAME.SNP", "a" * 64)
         self.assertEqual(pipeline.read_result(0, json.dumps(passed._asdict()), ""), passed)
 
     def test_a_program_that_ends_without_a_result_is_transient(self):
@@ -148,7 +148,7 @@ class Pipeline(unittest.TestCase):
         with mock.patch.object(pipeline.capture, "capture"), \
                 mock.patch.object(pipeline.build, "write_image",
                                   side_effect=msx.Failure(1, "build.py: no room")) as write_image, \
-                mock.patch.object(pipeline.check, "check") as check:
+                mock.patch.object(pipeline.check, "check_image") as check:
             step = pipeline.steps("GAME", "machine", "dos", "variant", shown.append)
         self.assertEqual(step, pipeline.Step("build", 1, "build.py: no room", False, ""))
         self.assertEqual(shown, [pipeline.Step("capture", 0, "", False, ""), step])
@@ -159,9 +159,10 @@ class Pipeline(unittest.TestCase):
         shown = []
         with mock.patch.object(pipeline.capture, "capture") as cap, \
                 mock.patch.object(pipeline.build, "write_image", return_value=("G", "G.SNP", "3 records")) as wb, \
-                mock.patch.object(pipeline.check, "check", return_value=(0, PASSES)) as chk:
+                mock.patch.object(pipeline.check, "check_image", return_value=(0, PASSES, "a" * 64)) as chk:
             step = pipeline.steps("GAME", "machine", "dos", show=shown.append, skip_capture=True)
         self.assertEqual(step.status, 0)
+        self.assertEqual(pipeline.result(step).digest, "a" * 64)
         cap.assert_not_called()
         wb.assert_called_once()
         chk.assert_called_once()

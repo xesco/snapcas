@@ -1,0 +1,6 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# The loader switches page 3 away from the saved RAM with slot 0 expanded.
+# Capture with slot 0 unexpanded so page 3 holds the game and its music
+# routine.
+capture sx2-noexp0

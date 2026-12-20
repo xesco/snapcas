@@ -1,0 +1,5 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# The game and the tape service both need page 0 of the DOS mapper. Capture
+# with slot 0 unexpanded.
+capture sx2-noexp0

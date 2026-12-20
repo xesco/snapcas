@@ -1,0 +1,5 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# After loading the first screen, RAMCA writes 3Ch at DBDAh and loses its code
+# in page 3. Capture with slot 0 unexpanded so it can copy both screens.
+capture sx2-noexp0

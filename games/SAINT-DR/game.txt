@@ -7,3 +7,56 @@ url https://download.file-hunter.com/Games/MSX1/CAS/Saint%20Dragon%20(1990)(Dro%
 # At side 1's end the game reads on into side 2, then asks for side 2 to be
 # rewound: the snapshot comes at that message, and CODE then rewinds side 2.
 snapshot at 260
+
+# After a key press the game overwrites DBE1h from C4B0h. Skip the write at
+# 92C2h to the unused Spectrum attribute
+# map so it can hold the tape service.
+patch page2:12C2 77 > 00
+
+# Also skip the fill at D7A9h so the tape service remains intact when the game
+# clears the map.
+patch page3:17A9 36 04 > 18 00
+
+# Clear C2C9h to C2D8h in the map for the tape service.
+patch page3:2C9 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C2D9h to C2E8h in the map for the tape service.
+patch page3:2D9 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C2E9h to C2F8h in the map for the tape service.
+patch page3:2E9 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C2F9h to C308h in the map for the tape service.
+patch page3:2F9 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C309h to C318h in the map for the tape service.
+patch page3:309 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C319h to C328h in the map for the tape service.
+patch page3:319 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C329h to C338h in the map for the tape service.
+patch page3:329 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C339h to C348h in the map for the tape service.
+patch page3:339 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C349h to C358h in the map for the tape service.
+patch page3:349 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C359h to C368h in the map for the tape service.
+patch page3:359 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C369h to C378h in the map for the tape service.
+patch page3:369 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# Clear C379h to C383h in the map for the tape service.
+patch page3:379 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00
+
+# Put the tape entries and code in the cleared map, outside the active object
+# table.
+service at C2E1 C300
+
+# The joystick reader sets both direction bits before reading register 14. Set
+# only bit 7 so PSG port A stays an input.
+patch page1:1AC9 F6 C0 > F6 80

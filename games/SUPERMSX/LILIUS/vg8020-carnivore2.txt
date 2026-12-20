@@ -1,0 +1,6 @@
+# Lines for the Philips VG-8020 with a Carnivore2.
+
+# With page 1 in slot 3 and pages 2 and 3 in the Carnivore2, the title freezes
+# and the player at 8117h sends FFh to PSG register 7. Capture without the
+# cartridge to keep the game together in the VG-8020's RAM.
+capture vg8020

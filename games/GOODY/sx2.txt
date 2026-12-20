@@ -1,0 +1,5 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# With slot 0 expanded, the loader leaves page 3 outside the RAM saved in the
+# snapshot. Capture with slot 0 unexpanded so page 3 holds the game's RAM.
+capture sx2-noexp0

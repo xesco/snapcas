@@ -1,0 +1,6 @@
+# Lines for the Philips VG-8020 with a Carnivore2.
+
+# After loading Rocks the stack reaches FFFFh, the Carnivore2's subslot
+# register. Capture without the cartridge to keep the stack in the VG-8020's
+# RAM in slot 3.
+capture vg8020

@@ -1,13 +1,6 @@
 # Lines for sx2-extramapper-mcp, the SX-2 (MSX2+, 6144 KB) with its Extra-Mapper on
 # and SX2RES running.
 
-# NAKAL3's loader fills the hooks with RET from FD9Fh, by LD HL,0FD9Fh / LD
-# DE,0FDA0h / LD BC,0258h / LD (HL),0C9h / LDIR, to FFF6h, over an MSX2's
-# copies of VDP registers 8 to 23 at FFE7h to FFF6h, so the machine resets on
-# every MSX2. The capture's hook fill patch knows only a fill from FD9Ah. The
-# patch gives the fill the count 022Ah, which ends it at FFC9h.
-patch side1:1A248 01 58 02 > 01 2A 02
-
 # Super MSX's loaders find RAM for pages 0 and 1 by the slot register alone, keep
 # the values at FFFDh and FFFEh, and select them later by the slot register
 # again. Here the BIOS and the RAM are both in slot 0, in subslots 0 and 1, so

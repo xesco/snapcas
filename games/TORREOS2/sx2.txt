@@ -17,3 +17,7 @@ patch side1:9376 CD 10 B0 > CD 3B D0
 # after the ROM's selection, whose value only the BIOS's interrupt routine sees
 # before the handler's last write of the copy, and of one of the two NOPs.
 patch side1:9379 3A 08 B0 D3 A8 32 53 D0 00 00 > 2F 32 FF FF 3A 08 B0 D3 A8 00
+
+# The game and the tape service both need page 0 of the DOS mapper. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0

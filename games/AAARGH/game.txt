@@ -2,3 +2,8 @@
 cas AAARGH.CAS
 sha1 a04b93d5a2be443e03c2d9fa53e993410f866e6d
 url https://download.file-hunter.com/Games/MSX1/CAS/Aaargh!%20(1989)(Dro%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The sound effect table at B682h sends 1Bh to PSG register 7 when play
+# starts. Use 9Bh to keep port B set to output without changing which channels
+# play.
+patch page2:3682 07 1B > 07 9B

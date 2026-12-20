@@ -2,3 +2,8 @@
 cas LIVING89.CAS
 sha1 d6f49f4267399edc77019814e279ef57aad6da11
 url https://download.file-hunter.com/Games/MSX1/CAS/Livingstone%20Supongo%20II%20(1989)(Opera%20Soft)(Side%20B)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The player writes the mixer byte at 9C29h even before the music starts. Set
+# bit 7 on output. Test the next byte's noise flag with ADD A,A and RET NC,
+# then rotate back with bit 7 clear.
+patch side1:C2F6 3A 29 9C 4F 3E 07 CD 30 93 3A 28 9C CB 7F C8 CB BF > 3A 29 9C F6 80 4F 3E 07 CD 30 93 3A 28 9C 87 D0 0F

@@ -2,3 +2,8 @@
 cas BUMPY89.CAS
 sha1 77b5208662d5356dcafec046be1818a62e6f2392
 url https://download.file-hunter.com/Games/MSX1/CAS/Bumpy%20(1989)(Loriciels)%5Ba%5D%5BRUN%27CAS-%27%5D.zip
+
+# For register 7 the routine masks off both direction bits. Clear bit 6 and
+# set bit 7 in C instead to keep the six mixer bits and the correct port
+# directions.
+patch page3:156D 47 3E 3F A1 4F 78 > CB B1 CB F9 00 00

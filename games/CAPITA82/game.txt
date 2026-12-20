@@ -2,3 +2,11 @@
 cas CAPITCAS.CAS
 sha1 12ce8815ef6fc0524b4af29919adcbf7b70ea085
 url https://download.file-hunter.com/Games/MSX1/CAS/Capitan%20Trueno%20(1989)(Dinamic%20Software)(es)(Side%20B)%5BRUN%27CAS-%27%5D.zip
+
+# The music routine starts the mixer at 38h in CBA2h. Set bit 7 so PSG port B
+# stays an output.
+patch page3:A97 3E 38 32 A2 CB > 3E B8 32 A2 CB
+
+# The noise routine replaces the mixer byte. Keep bit 7 in both values without
+# changing the tone or noise channels.
+patch page3:B1F 3E 2A 28 02 3E 28 32 A2 CB > 3E AA 28 02 3E A8 32 A2 CB

@@ -2,3 +2,8 @@
 cas TEENACAS.CAS
 sha1 8ac173faad6e9ce19613faf8f81fd6e57e27572c
 url https://download.file-hunter.com/Games/MSX1/CAS/Teenage%20Mutant%20Hero%20Turtles%20(1990)(Image%20Works)%5Bpassworded%5D%5BRUN%27CAS-%27%5D.zip
+
+# The PSG writer at 2928h clears both direction bits before writing register
+# 7. Clear bit 6 and set bit 7 in C, keeping the six mixer bits and the
+# register number in A.
+patch side1:281C 47 3E 3F A1 4F 78 > CB B1 CB F9 00 00

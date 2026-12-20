@@ -34,22 +34,14 @@ patch side1:278F 3A FB FD D3 A8 > 3E 55 32 FF FF
 patch side1:2797 3A FC FD D3 A8 > 3E 50 32 FF FF
 patch side1:27B4 3A FC FD D3 A8 > 3E 50 32 FF FF
 
-# The game sets its stack at the top of memory, with LD SP,0000h in three
-# places. Its first push writes FFFFh, which is slot 0's subslot register
-# here, and the write deselects the RAM. An MSX2+'s BIOS also keeps its copies
-# of VDP registers 23 and 25 to 27 in FFF6h and FFFAh to FFFCh, and the main
-# ROM's slot at FFF7h. The patches set the stack below all of them, at FFE7h.
-patch side1:1D70 31 00 00 > 31 E7 FF
-patch side1:1D8A 31 00 00 > 31 E7 FF
-patch side1:2728 31 00 00 > 31 E7 FF
-
-# In play the game takes the interrupt in mode 2, through a jump at FDFDh that
-# the routine at 9320h writes after the snapshot, so the image has no call of
-# SX2RES. The image's wrapper at FCC9h, before the tape service's entries, calls
-# SX2RES and jumps to the game's interrupt routine at 97DBh.
+# In play the game takes interrupts in mode 2. At 9320h it sets up a jump at
+# FDFDh to the handler at 97DBh. Call SX2RES before that handler.
 rescall 97DB
 
-# The routine at 9320h writes the wrapper's address into the jump at FDFDh in
-# place of the game's interrupt routine, so the wrapper runs at each interrupt,
-# 60 times a second.
-patch page2:1331 21 DB 97 > 21 C9 FC
+# The game clears FF12h through FF44h at 9351h, overwriting the tape helper
+# for slot 0. Leave FCC9h free for that helper by putting the SX2RES wrapper
+# in the unused RS-232C workspace.
+rescode FB03
+
+# Have the interrupt jump at FDFDh point to the wrapper at FB03h.
+patch page2:1331 21 DB 97 > 21 03 FB

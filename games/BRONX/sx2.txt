@@ -7,3 +7,7 @@
 # entries go to F0E1h to F0FAh and the code to F180h to F203h, in zeros that the
 # game leaves alone in a minute of play with keys on sx2-extramapper-mcp.
 service at F0E1 F180
+
+# F0E1h to F0FAh contain data where the tape service needs free space. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0

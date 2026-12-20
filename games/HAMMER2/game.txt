@@ -2,3 +2,11 @@
 cas HAMMERB.CAS
 sha1 45edf1319864c958437c2b22e8ba03ed2fb194dd
 url https://download.file-hunter.com/Games/MSX1/CAS/Hammer%20Boy%20(1991)(Dinamic%20Software)(Side%20B)%5BRUN%27CAS-%27%5D.zip
+
+# The player initializes the mixer byte at 8FC4h to 38h. Use B8h to keep port
+# B set to output.
+patch page2:B85 3E 38 32 C4 8F > 3E B8 32 C4 8F
+
+# Both noise settings replace the mixer byte. Keep bit 7 in both values so the
+# same channels play with port B as an output.
+patch page2:C3F 3E 2A 28 02 3E 28 32 C4 8F > 3E AA 28 02 3E A8 32 C4 8F

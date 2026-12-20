@@ -3,3 +3,19 @@ cas SOVIET.CAS
 side2 SOVIETB.CAS
 sha1 eb6cd536a85d2ee49cc9ea7e6c2e678a52dc967b 0a92dfdded56b8ba4d67c72ae52713b2289faa73
 url https://download.file-hunter.com/Games/MSX1/CAS/Soviet%20(1990)(Opera%20Soft)(Side%20A)%5BBLOAD%27CAS-%27%2CR%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Soviet%20(1990)(Opera%20Soft)(Side%20B)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The title music uses the mixer byte at 9CF3h. Initialize it to B8h to keep
+# PSG port B as an output.
+patch side1:CC02 3E 38 32 F3 9C > 3E B8 32 F3 9C
+
+# When the music stops, use the helper at 9D49h to clear the registers and
+# leave bit 7 set in the final mute value.
+patch page2:187F CD 8A 98 10 F9 0E 3F > CD 49 9D 10 F9 0E BF
+
+# For register 7 only, write 80h in place of zero. Registers 0 to 6 and 8 to
+# 13 still receive zero through the writer at 988Ah.
+patch page2:1D49 00 00 00 00 00 00 00 00 00 00 00 > FE 07 0E 00 20 02 0E 80 C3 8A 98
+
+# Set the same direction bits in the second player's mixer at 24C2h when the
+# level starts.
+patch side1:10766 3E 38 32 C2 24 > 3E B8 32 C2 24

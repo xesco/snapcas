@@ -2,3 +2,8 @@
 cas SOL-NEGB.CAS
 sha1 2d447441e6019e081463f7838d0d1710eed68a2f
 url https://download.file-hunter.com/Games/MSX1/CAS/Sol%20Negro%20(1989)(Opera%20Soft)(es)(Side%20B)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The player writes the mixer byte at AF42h even before the music starts. Set
+# bit 7 on output. Test the next byte's noise flag with ADD A,A and RET NC,
+# then rotate back with bit 7 clear.
+patch side1:BF48 3A 42 AF 4F 3E 07 CD ED 98 3A 41 AF CB 7F C8 CB BF > 3A 42 AF F6 80 4F 3E 07 CD ED 98 3A 41 AF 87 D0 0F

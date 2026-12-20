@@ -8,3 +8,7 @@
 # DACBh. These hold zeros at the snapshot, and the game writes none of them in a
 # minute of play.
 service at DAE1 DA48
+
+# DAE1h to DAFAh contain data where the tape service needs free space. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0

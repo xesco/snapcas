@@ -1,0 +1,10 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# The game and the tape service both need page 0 of the DOS mapper. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0
+
+# The mixer byte at CFF0h starts at FFh on this configuration. Clear bit 6 to
+# keep joystick port A as input. The music player changes only the channel
+# bits.
+patch page3:FF0 FF > BF

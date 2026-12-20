@@ -2,3 +2,11 @@
 cas ALE-HOP.CAS
 sha1 44c869318655cb2ede4565f37a20d64360003bcf
 url https://download.file-hunter.com/Games/MSX1/CAS/Ale%20Hop!%20(1988)(Topo%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The music data copied from 8EE8h to B4A7h starts at 3Fh. Set bit 7 before
+# the first note so changes to the mixer leave PSG port B as an output.
+patch side1:D461 3F > BF
+
+# The second sound table sends FCh to register 7 through WRTPSG. BCh leaves
+# port A as an input with the same channels active.
+patch page3:1AE1 07 FC 01 04 > 07 BC 01 04

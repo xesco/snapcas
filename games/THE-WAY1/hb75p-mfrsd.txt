@@ -1,0 +1,6 @@
+# Lines for the Sony HB-75P with a MegaFlashROM SCC+ SD.
+
+# The fight overwrites RG1SAV with 00h before the end-of-tape flash. Mark the
+# BIOS copy as stale so the service restores the snapshot's register 1 and
+# keeps 16 KB of VRAM on MSX1.
+patch page3:33E0 E0 > C0

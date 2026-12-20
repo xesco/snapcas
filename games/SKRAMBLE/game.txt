@@ -2,3 +2,33 @@
 cas SKRAMBLE.CAS
 sha1 5b3f2b831dfc8a78bd394ad7a0df1d3ae71f7e16
 url https://download.file-hunter.com/Games/MSX1/CAS/Skramble%20(1985)(Aackosoft)%5BRUN%27CAS-%27%5D.zip
+
+# The game sets 0127h and 0128h to FFh. At 0D9Eh it loads HL from those two
+# bytes and increments (HL), switching subslots at FFFFh on expanded RAM. Load
+# the address 0127h instead so the counter stays in RAM.
+patch side1:1360 2A 27 01 > 21 27 01
+
+# Update the XOR of the 1,024 bytes in this block for the changed opcode.
+patch side1:16C2 6D > 66
+
+# At 06D1h the game sets both PSG ports to output. Keep the low six mixer bits
+# and leave port A as an input when play starts.
+patch side1:C6C EA > AA
+
+# Update the block XOR after the change at tape offset C6Ch.
+patch side1:E9A 52 > 12
+
+# The sound table at 14F2h also writes PSG register 7. Use 87h for port A
+# input and port B output. The effects that read and modify this value
+# preserve the port directions.
+patch side1:1ACB C7 > 87
+
+# Update the block XOR after the change at tape offset 1ACBh.
+patch side1:1AD2 5D > 1D
+
+# Keep the same mixer and port directions when the routine at 21D6h resets the
+# sound.
+patch side1:27F3 EA > AA
+
+# Update the block XOR after the change at tape offset 27F3h.
+patch side1:2B1A ED > AD

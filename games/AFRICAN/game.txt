@@ -2,3 +2,40 @@
 cas AFRICAN.CAS
 sha1 14c1d881877b9a28cfbbf3eb6c34172867e21281
 url https://download.file-hunter.com/Games/MSX1/CAS/African%20Trail%20Simulator%20(1990)(Positive)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The title tune writes 18h to register 7. Use 98h to leave PSG port B set to
+# output.
+patch page0:3AE6 3E 07 2E 18 > 3E 07 2E 98
+
+# When the title tune stops, keep port B set to output while muting all
+# channels.
+patch page0:3AF9 3E 07 2E 3F > 3E 07 2E BF
+
+# The in-game effects initialize a second mixer byte at 2E71h and update it as
+# each channel plays. Start with BFh so the writes at 2E54h keep port B as an
+# output.
+patch page0:2E67 3E 3F 32 71 2E > 3E BF 32 71 2E
+
+# Keep bit 7 in the mixer mask for effect 1. The AND at 2E34h then leaves port
+# B set to output.
+patch page0:2EAB 07 09 3E > 07 09 BE
+
+# Keep bit 7 in the mixer mask for effect 2. The AND at 2E34h then leaves port
+# B set to output.
+patch page0:2EB7 07 12 3D > 07 12 BD
+
+# Keep bit 7 in the mixer mask for effect 3. The AND at 2E34h then leaves port
+# B set to output.
+patch page0:2EC7 07 24 1F > 07 24 9F
+
+# Keep bit 7 in the mixer mask for effect 4. The AND at 2E34h then leaves port
+# B set to output.
+patch page0:2EE7 07 24 1F > 07 24 9F
+
+# Keep bit 7 in the mixer mask for effect 5. The AND at 2E34h then leaves port
+# B set to output.
+patch page0:2EF1 07 09 3E > 07 09 BE
+
+# Keep bit 7 in the mixer mask for effect 6. The AND at 2E34h then leaves port
+# B set to output.
+patch page0:2EFF 07 09 3E > 07 09 BE

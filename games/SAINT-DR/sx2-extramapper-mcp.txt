@@ -1,28 +1,5 @@
 # Lines for sx2-extramapper-mcp, the SX-2 (MSX2+, 6144 KB) with its Extra-Mapper on and SX2RES running.
 
-# Page 0 is in DOS's mapper and DBE1h lies in the active object table (DA4Fh).
-# C000h-C3BFh is a dead ZX Spectrum attribute map written only by 92C2h and D7A9h
-# and never read or overwritten by level loads. Disable both writes (NOP, JR $+2)
-# to free C000h-C3BFh for the tape service.
-patch page2:12C2 77 > 00
-patch page3:17A9 36 04 > 18 00
-
-# The part goes in the map, which must hold zeros there: sub0 at C2C9h, the
-# entries at C2E1h, and the code block at C300h to C383h.
-patch page3:2C9 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:2D9 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:2E9 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:2F9 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:309 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:319 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:329 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:339 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:349 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:359 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:369 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-patch page3:379 07 07 07 07 07 07 07 07 07 07 07 > 00 00 00 00 00 00 00 00 00 00 00
-service at C2E1 C300
-
 # The game runs with interrupts off and has no interrupt routine, so the image
 # has nothing to call SX2RES from. Three calls of the game go to the image's
 # wrappers instead, in the map from C200h, 17 bytes each. A wrapper calls SX2RES

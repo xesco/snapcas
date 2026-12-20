@@ -5,3 +5,22 @@
 cas SUPER-26.CAS
 sha1 95adf13d699bdae1e66e4610a378810858780737
 url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.26%20(Gennaio%201990)%20-%20cas_26.zip
+
+# The music table sets register 7 to 38h at the start of play. Set bit 7 so
+# PSG port B stays an output and port A an input.
+patch page2:094F 07 38 > 07 B8
+
+# The sound effects at 8153h also write register 7. Jump to unused BIOS hooks
+# at FF40h. The game runs without the BIOS in page 0.
+patch page2:0153 D3 A1 79 > C3 40 FF
+
+# Set the two direction bits to 10 for the mixer write, then select the next
+# register from C. The game's copy at 80ECh keeps its original value.
+patch page3:3F40 C9 C9 C9 C9 C9 C9 C9 C9 C9 C9 > E6 3F F6 80 D3 A1 79 D3 A0 E6
+
+# When C is 37h, the low nibble selects register 7 again. Use 80h for a zero
+# mixer and keep the original zero for every other register.
+patch page3:3F4A C9 C9 C9 C9 C9 C9 C9 C9 C9 C9 > 0F FE 07 3E 00 20 02 3E 80 D3
+
+# Finish the second write, restore A and the flags with XOR A, and return.
+patch page3:3F54 C9 C9 C9 > A1 AF C9

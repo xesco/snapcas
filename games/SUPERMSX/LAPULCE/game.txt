@@ -8,3 +8,14 @@ cas SUPEROB.CAS
 sha1 f747f0115d96e2a290de21c99dd891ec3bd1f4e4
 url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.24%20(ottobre%201989)%20-%20cas_24.zip
 start PULCE
+
+# The game starts its stack at FFFFh and calls the BIOS to set up the screen.
+# On MSX2 the VDP register copies and ROM slot at the top of RAM overlap the
+# stack. Start at FFE7h to protect the return address.
+patch side1:6FEE 31 FF FF > 31 E7 FF
+
+# Keep the second stack setup below the BIOS work area.
+patch side1:700E 31 FF FF > 31 E7 FF
+
+# Use the same stack top at the third LD SP,0FFFFh.
+patch side1:72E9 31 FF FF > 31 E7 FF

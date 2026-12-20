@@ -2,3 +2,26 @@
 cas SKRAMBL1.CAS
 sha1 cd793d02a7bb0663351d54ada0d02c8c8729b6e5
 url https://download.file-hunter.com/Games/MSX1/CAS/Skramble%20-%20Compilation%20Tape%201%20(ByteBusters)%20(Aackosoft%20-%20Eaglesoft)%20%5BRUN%27CAS-%27%5D%20%5B_%5D.zip
+
+# At 0D41h the game loads HL from 0127h and increments (HL). The starting
+# value is FFFFh, so on expanded RAM it changes subslots and crashes. Load the
+# address 0127h instead to keep the counter in RAM.
+patch side1:45D1 2A 27 01 > 21 27 01
+
+# The sound routine at 0679h sets both PSG ports to output. Keep the low six
+# mixer bits and leave port A as an input.
+patch side1:3F0A EA > AA
+
+# Keep port A as an input in the mixer value at 149Ch. The sound effects that
+# modify this value preserve the port directions.
+patch side1:4D2C C7 > 87
+
+# Keep the same mixer and port directions when the routine at 2179h resets the
+# sound.
+patch side1:5A0C EA > AA
+
+# Update the sum of the 8,576 bytes in the SKRAMBLECOM block.
+patch side1:3982 90 BD > C7 BC
+
+# Balance the header checksum after changing the block sum.
+patch side1:3986 7A > 44

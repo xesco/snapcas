@@ -201,7 +201,7 @@ class Snap(unittest.TestCase):
                                "build     done: 3 records, 52 port writes, up to 3 free mapper segments",
                                "check     pass  the restored machine equals the snapshot",
                                "check     pass  the game does not write to the tape service in page 3",
-                               "check     pass  the machine does not reboot",
+                               "check     pass  the game resumes without a crash, reboot or stalled BIOS tape read",
                                "check     pass  the game does not stop at a BASIC error",
                                "image     images/vg8020-carnivore2/CALDERO/CALDERO.SNP"])
 
@@ -217,7 +217,7 @@ class Snap(unittest.TestCase):
         self.assertEqual(err, ["snapcas.py: trying the capture variant vg8020"])
         self.assertEqual(out[2:6], ["check     pass  the restored machine equals the snapshot",
                                     "check     pass  the game does not write to the tape service in page 3",
-                                    "check     fail  the machine does not reboot",
+                                    "check     fail  the game resumes without a crash, reboot or stalled BIOS tape read",
                                     "                the machine rebooted"])
         self.assertEqual(out[-2:], ["image     images/vg8020-carnivore2/CALDERO/CALDERO.SNP",
                                     "snapcas.py: it passes, so the machine's game file needs: capture vg8020"])

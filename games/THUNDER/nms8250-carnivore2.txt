@@ -1,0 +1,9 @@
+# Lines for the Philips NMS 8250 with a Carnivore2.
+
+# Capture without the Carnivore2 so the game's page 0 RAM is outside the DOS
+# mapper and T0 is available for the tape service.
+capture nms8250
+
+# The PUSH instructions from ABAAh overwrite the tape service at F165h and
+# below. Keep the whole service in T0 for the reads from side 2.
+service t0

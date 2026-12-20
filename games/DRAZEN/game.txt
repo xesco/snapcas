@@ -2,3 +2,8 @@
 cas DRAZEN.CAS
 sha1 9442e0958d4aab9bed281785e862d1b83e236757
 url https://download.file-hunter.com/Games/MSX1/CAS/Drazen%20Petrovic%20Basket%20(1989)(Topo%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The loader checks the music block before starting the game. Change the first
+# channel's mixer mask after capture so bit 7 stays set at 2EBFh without
+# changing the block checksum.
+patch page0:2D2B 16 09 3A B6 2E > 16 89 3A B6 2E

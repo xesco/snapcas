@@ -2,3 +2,17 @@
 cas CASANOVA.CAS
 sha1 79c404908c8a60f6e8f9b440325a038b8bb223eb
 url https://download.file-hunter.com/Games/MSX1/CAS/Casanova%20(1989)(Iber%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# At 05EEh the game writes 18h to FFFFh, switching subslots on expanded RAM.
+# The game uses interrupt mode 1 and never executes FFFFh. Replace the write
+# with NOP and LD A,0Ch. The next instruction reloads A and the block XOR
+# stays the same.
+patch side1:2101 32 FF FF > 00 3E 0C
+
+# The Spectrum sound routine at DBABh writes to port FEh on the title screen.
+# On a mapper this switches page 2 and the game crashes after selecting 0 to
+# play. LD A,A and LD D,D leave the mapper and block XOR unchanged.
+patch side1:4CCC D3 FE > 7F 52
+
+# Keep page 2 mapped in the second sound routine at DC5Eh as well.
+patch side1:4D7F D3 FE > 7F 52

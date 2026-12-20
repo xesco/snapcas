@@ -1,0 +1,6 @@
+# Lines for the Gradiente Expert XP-800 with an SD Mapper v1.
+
+# With the SD Mapper installed, the loader resets the XP-800 just after the
+# snapshot. Capture without the cartridge to keep the game together in the
+# machine's internal RAM.
+capture xp800

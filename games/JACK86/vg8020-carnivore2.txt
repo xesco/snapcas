@@ -1,0 +1,6 @@
+# Lines for the Philips VG-8020 with a Carnivore2.
+
+# The loader writes the last byte of the game to FFFFh, the Carnivore2's
+# subslot register. Capture without the cartridge so FFFFh is RAM in slot 3
+# and the game can start.
+capture vg8020

@@ -2,3 +2,8 @@
 cas PODER-OS.CAS
 sha1 ffe7df55200d00f2a21ccf23b37a2db012133bc2
 url https://download.file-hunter.com/Games/MSX1/CAS/Poder%20Oscuro%2C%20El%20(1988)(Zigurat%20Software)(es)%5BRUN%27CAS-%27%5D.zip
+
+# At C420h the player initializes the mixer and its copy at C5ADh. Set bit 7
+# so PSG port B stays an output. The low six bits still control the same
+# channels.
+patch side1:CD6A 3E 38 32 AD C5 > 3E B8 32 AD C5

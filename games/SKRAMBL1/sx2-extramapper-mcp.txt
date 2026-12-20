@@ -11,3 +11,24 @@ capture sx2-extramapper-noram30
 # register, and keeps the block's sum.
 patch side1:B3A6 08 3A 71 E3 D3 A8 08 C9 > 08 3A 71 E3 C3 8E E3 00
 patch side1:B476 F3 21 00 40 11 01 40 01 96 A3 36 C9 ED B0 C7 > D3 A8 3E 55 32 FF FF 08 C9 00 00 00 00 85 C7
+
+# The slot switch at 003Bh replaces itself with the BIOS when it writes the
+# subslot register. At 004Bh this pops the return address and jumps into the
+# BIOS at 07D7h. Have the CALSLT helper call the same code at E250h, which
+# stays in RAM in page 3.
+patch side1:B3E6 CD 3B 00 > CD 50 E2
+
+# Update the sum of the 414 bytes in the system block for the call to E250h.
+patch side1:B2DA 7A CE > 71 CF
+
+# Balance the header checksum for the new system block sum.
+patch side1:B2DE 81 > 89
+
+# At 0670h the game passes slot 0 to CALSLT. The SX-2 has the BIOS in slot 0-0
+# and RAM in 0-1. Set bit 7 of the slot ID in IYH so CALSLT selects the BIOS
+# instead of calling FFh bytes in RAM.
+patch side1:3F00 FD 21 00 00 > FD 21 00 80
+
+# Keep the SKRAMBLECOM block sum by subtracting 80h in the FFh padding between
+# the sound routine and the next code.
+patch side1:5A80 FF > 7F

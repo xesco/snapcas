@@ -1,7 +1,9 @@
 """snapcas.py sync, which copies a machine's images and SNAPCAS.COM to a card
 (docs/CLI.md, Sync a card, and docs/BUILD.md, step 26). The tests make the
 images and the card in folders of their own. Pure tier."""
+import errno
 import os
+from pathlib import Path
 import unittest
 from unittest import mock
 
@@ -70,6 +72,75 @@ class Sync(unittest.TestCase):
         # The next sync copies every file, and leaves no temporary file.
         self.assertEqual(card.sync(files, self.card, log=lambda text: None), (5, 0))
         self.assertFalse(any(name.endswith(".$$$") for _, _, names in os.walk(self.card) for name in names))
+
+    def test_existing_temporary_names_and_their_sidecars_survive_sync(self):
+        names = ("BIN/SNAPCAS.$$$", "SNAPCAS/G/GAUNTLET.$$$", "SNAPCAS/G/._GAUNTLET.$$$")
+        for name in names:
+            write(os.path.join(self.card, name), card.APPLEDOUBLE + b"mine")
+        files = card.card_files(self.images, self.com)
+        self.assertEqual(card.sync(files, self.card, log=lambda text: None), (5, 0))
+        for name in names:
+            self.assertEqual((Path(self.card) / name).read_bytes(), card.APPLEDOUBLE + b"mine")
+
+    def test_a_colliding_temporary_name_is_retried_without_claiming_its_sidecar(self):
+        folder = Path(self.card)
+        (folder / "AAAAAAAA.$$$").write_bytes(b"another file")
+        (folder / "._BBBBBBBB.$$$").write_bytes(card.APPLEDOUBLE + b"unrelated")
+        target = folder / "GAME.SNP"
+        with mock.patch("secrets.token_hex", side_effect=["aaaaaaaa", "bbbbbbbb", "cccccccc"]), \
+                mock.patch.object(card.os, "replace", wraps=os.replace) as replace:
+            card.write(target, b"new")
+        temp, dest = replace.call_args.args
+        self.assertEqual(Path(temp), folder / "CCCCCCCC.$$$")
+        self.assertEqual(Path(dest), target)
+        self.assertEqual(target.read_bytes(), b"new")
+        self.assertEqual((folder / "AAAAAAAA.$$$").read_bytes(), b"another file")
+        self.assertEqual((folder / "._BBBBBBBB.$$$").read_bytes(), card.APPLEDOUBLE + b"unrelated")
+        self.assertFalse(Path(temp).exists())
+
+    def test_running_out_of_temporary_names_preserves_the_originals(self):
+        folder = Path(self.card)
+        originals = {"GAME.SNP": b"old image", "AAAAAAAA.$$$": b"busy"}
+        for name, data in originals.items():
+            (folder / name).write_bytes(data)
+        with mock.patch("secrets.token_hex", return_value="aaaaaaaa"), self.assertRaises(card.CardError):
+            card.write(folder / "GAME.SNP", b"new")
+        self.assertEqual({p.name: p.read_bytes() for p in folder.iterdir()}, originals)
+
+    def test_failed_or_interrupted_replacements_preserve_every_existing_file(self):
+        folder = Path(self.card)
+        originals = {"GAME.SNP": b"old image", "GAME.$$$": b"another file",
+                     "._GAME.SNP": card.APPLEDOUBLE + b"old", "._GAME.$$$": card.APPLEDOUBLE + b"other"}
+        for name, data in originals.items():
+            (folder / name).write_bytes(data)
+        for operation, error in (("fsync", OSError(errno.ENOSPC, "full")), ("fsync", KeyboardInterrupt()),
+                                 ("replace", OSError(errno.EIO, "write failed"))):
+            with self.subTest(operation=operation, error=error), \
+                    mock.patch.object(card.os, operation, side_effect=error):
+                with self.assertRaises(type(error)):
+                    card.write(folder / "GAME.SNP", b"new image")
+                self.assertEqual({p.name: p.read_bytes() for p in folder.iterdir()}, originals)
+
+    def test_a_bad_temporary_copy_does_not_replace_a_good_image(self):
+        target = Path(self.card) / "GAME.SNP"
+        target.write_bytes(b"good")
+        with mock.patch.object(card, "read", return_value=b"damaged"), self.assertRaises(card.CardError):
+            card.write(target, b"new")
+        self.assertEqual(target.read_bytes(), b"good")
+        self.assertEqual(list(target.parent.iterdir()), [target])
+
+    def test_only_unsupported_full_syncs_fall_back_to_fsync(self):
+        target = Path(self.card) / "GAME.SNP"
+        target.write_bytes(b"old")
+        with mock.patch.object(card, "fcntl") as control:
+            control.fcntl.side_effect = OSError(errno.EIO, "write failed")
+            with self.assertRaises(OSError):
+                card.write(target, b"new")
+            self.assertEqual(target.read_bytes(), b"old")
+            self.assertEqual(list(target.parent.iterdir()), [target])
+            control.fcntl.side_effect = OSError(errno.EINVAL, "unsupported")
+            card.write(target, b"new")
+        self.assertEqual(target.read_bytes(), b"new")
 
     def test_the_cards_snapcas_or_bin_folder_is_refused(self):
         for name in ("SNAPCAS", "bin"):

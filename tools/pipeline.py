@@ -42,11 +42,12 @@ PASS = "point 1: pass"
 # How a step ended: its name, capture, build or check, its exit status, 0 when
 # it passes, its error, or "", whether the run broke, so that the error says
 # nothing of the game, and its output: for the build, what the image holds,
-# and for the check, the report's text.
-Step = collections.namedtuple("Step", "name status error broke output")
+# and for the check, the report's text. A passed check also gives the image's
+# SHA-256 digest.
+Step = collections.namedtuple("Step", "name status error broke output digest", defaults=(None,))
 
 
-class Result(collections.namedtuple("Result", "step status message transient variant image")):
+class Result(collections.namedtuple("Result", "step status message transient variant image digest", defaults=(None,))):
     """How the steps of one game on one machine ended:
 
     step       the step that failed, capture, build or check, or None
@@ -61,6 +62,7 @@ class Result(collections.namedtuple("Result", "step status message transient var
     image      the image's path in images/, where a pass moves it, or None:
                for a result that fails, and for a game folder outside games/
                and custom/, whose image stays in its work folder
+    digest     the SHA-256 of the image that passed the check, otherwise None
     """
 
     @property
@@ -80,20 +82,20 @@ def run_step(name, tool, *args):
     """Runs a step's tool, which returns the step's exit status and its
     output, and returns the Step."""
     try:
-        status, output = tool(*args)
+        status, output, digest = tool(*args)
     except msx.Failure as e:
         return Step(name, e.status, e.error, e.broke, e.output)
-    return Step(name, status, "", False, output)
+    return Step(name, status, "", False, output, digest)
 
 
 def capture_step(game, machine, variant):
     capture.capture(game, machine, tapes_folder(game), variant)
-    return 0, ""
+    return 0, "", None
 
 
 def build_step(game, machine, variant):
     _, _, holds = build.write_image(game, machine, tapes_folder(game), variant=variant)
-    return 0, holds
+    return 0, holds, None
 
 
 def steps(game, machine, dos=None, variant=None, show=None, skip_capture=False):
@@ -105,7 +107,7 @@ def steps(game, machine, dos=None, variant=None, show=None, skip_capture=False):
     todo = ([] if skip_capture else [("capture", capture_step, game, machine, variant)]) + [
         ("build", build_step, game, machine, variant)]
     if dos:
-        todo.append(("check", check.check, game, machine, dos))
+        todo.append(("check", check.check_image, game, machine, dos))
     for call in todo:
         step = run_step(*call)
         if show:
@@ -129,7 +131,8 @@ def message(step):
 
 def result(step, variant=None, image=None):
     """The Result of the steps that ended with a Step."""
-    return Result(step.name if step.status else None, step.status, message(step), step.broke, variant, image)
+    return Result(step.name if step.status else None, step.status, message(step), step.broke, variant, image,
+                  step.digest)
 
 
 def run(game, machine, dos=None, try_variants=False, show=None, trying=None, skip_capture=False):
@@ -145,7 +148,7 @@ def run(game, machine, dos=None, try_variants=False, show=None, trying=None, ski
     trials is raised as gamefile and msx raise it."""
     first = steps(game, machine, dos, show=show, **({"skip_capture": True} if skip_capture else {}))
     if first.status == 0:
-        return result(first, image=gamefile.publish(machine, game))
+        return result(first, image=gamefile.publish(machine, game, first.digest))
     # The capture's status 1 is an error in the input files, which every
     # variant has too. The build's is a snapshot that cannot become an image,
     # which another capture can change.
@@ -169,7 +172,7 @@ def variant_trials(game, machine, dos=None, show=None, trying=None):
             trying(variant)
         step = steps(game, machine, dos, variant, show)
         if step.status == 0:
-            return result(step, variant, gamefile.publish(machine, game))
+            return result(step, variant, gamefile.publish(machine, game, step.digest))
     if variants:
         # The check's result is known.
         steps(game, machine, show=show)
@@ -211,10 +214,13 @@ def main():
                         help="reuse the existing snapshot in the work folder and run build and check only")
     args = parser.parse_args()
     folder = gamefile.game_folder(args.game)
-    if args.variants:
-        found = variant_trials(folder, args.machine, args.dos) or Result("check", 3, NO_VARIANT, False, None, None)
-    else:
-        found = run(folder, args.machine, args.dos, skip_capture=args.skip_capture)
+    try:
+        if args.variants:
+            found = variant_trials(folder, args.machine, args.dos) or Result("check", 3, NO_VARIANT, False, None, None)
+        else:
+            found = run(folder, args.machine, args.dos, skip_capture=args.skip_capture)
+    except (OSError, gamefile.GameFileError) as e:
+        found = broken(f"pipeline.py: {e}")
     print(json.dumps(found._asdict()))
     return 0
 

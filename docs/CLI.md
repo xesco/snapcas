@@ -80,12 +80,16 @@ capture   done
 build     done: 14 records, 52 port writes, up to 14 free mapper segments
 check     pass  the restored machine equals the snapshot
 check     pass  the game does not write to the tape service in page 3
-check     pass  the machine does not reboot
+check     pass  the game resumes without a crash, reboot or stalled BIOS tape read
 check     pass  the game does not stop at a BASIC error
 image     images/phc28s-ram64k-carnivore2/GAUNTLET/GAUNTLET.SNP
 ```
 
 `snap` always rebuilds the image while reusing verified tapes in `downloads/`. Download only the games you plan to play rather than bulk-scraping File-Hunter.
+
+If capture reports that the BIOS is waiting in `TAPION` or `TAPIN` at the end of a tape side, check that the dump is complete and that the game file names both sides of a two-sided tape. `TAPION` searches for a header. `TAPIN` reads a byte. The error gives the side, byte position and program counter. For a complete tape, inspect `snap/log.txt` for unexpected load commands or slot switches.
+
+Point 3 fails if a BIOS read without tape service is already in progress at restore and stays stuck throughout the check. A new read after restore can be a request for a separate save tape. The check prints a note if that read persists through all six samples. In Gnome Ranger or Knight Orc, start with Part 1 unless you have a saved position for the part you loaded.
 
 ## sync
 
@@ -102,10 +106,9 @@ Copies `bin/SNAPCAS.COM` and every built image under `images/<machine>/` to the 
 | Compilation game | `SNAPCAS/<letter>/<COLLECTION>/<GAME>.SNP` |
 | Custom game | `SNAPCAS/CUSTOM/<GAME>.SNP` |
 
-- **Incremental & verified:** Copies only new or changed files, writes to a temporary `.$$$` file, flushes, renames, and reads back every file to confirm an exact byte match.
-- **Non-destructive:** Never removes existing `.SNP` files from the card; cleans up macOS `._*` AppleDouble files beside copied files.
-- **Guardrails:** Refuses to run if `<destination>` is named `SNAPCAS` or `BIN`, or if two images collide on the same target path.
-- **MSX-DOS 1:** Subdirectories are unsupported, so copy `SNAPCAS.COM` and `.SNP` files to the root directory manually instead of using `sync`.
+`sync` copies only new or changed files. It reserves a free 8.3 name ending in `.$$$` in the destination folder, flushes the temporary copy and compares it byte for byte before replacing the old file. It reads the final copy back too.
+
+Existing `.$$$` files and unrelated images stay on the card. On macOS, `sync` removes AppleDouble metadata files beside its copies. It stops before copying if the destination is named `SNAPCAS` or `BIN`, or if two images would go to the same path.
 
 ```text
 $ ./snapcas.py sync phc28s-ram64k-carnivore2 /Volumes/MSX
@@ -113,6 +116,14 @@ copy      /Volumes/MSX/BIN/SNAPCAS.COM, compared ok
 copy      /Volumes/MSX/SNAPCAS/G/GAUNTLET.SNP, compared ok
 copied 2, unchanged 0
 ```
+
+`compared ok` confirms that the copy matches the source. An unchecked image can still be copied.
+
+If the exact image previously failed `--check` for this game and machine, `sync` warns on standard error and continues. The warning also appears when the image is already on the card. It depends on [local check results](internals/restorer-and-check.md#warnings-during-card-sync) in `out/work/`. Older reports lack the image digest, so a silent sync alone cannot confirm a pass.
+
+To recheck, run `./snapcas.py snap <game> <machine> --check`. A pass clears the warning for those bytes and that [gameplay key setting](#environment-variables). If the warning mentions `SNAPCAS_KEYS=1`, set it for the recheck too.
+
+**MSX-DOS 1** has no subdirectories. Copy `SNAPCAS.COM` and `.SNP` files to the root directory manually.
 
 ## try
 

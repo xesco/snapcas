@@ -1,0 +1,6 @@
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
+
+# With slot 0 expanded, the loader stops after the first 1,202 bytes. On the
+# variant with slot 0 unexpanded it loads the game before handing the unread
+# blocks to the tape service.
+capture hbf700p-noexp0-ram512k-msxdos2

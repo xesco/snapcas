@@ -1,0 +1,6 @@
+# Lines for the Panasonic FS-A1 with a MegaFlashROM SCC+ SD.
+
+# The tape service needs T0 in page 0 of the DOS mapper. With the MegaFlashROM
+# present, that page holds game RAM. Capture on the bare FS-A1 to keep the
+# game in internal RAM.
+capture fsa1

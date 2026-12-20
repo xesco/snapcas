@@ -3,8 +3,10 @@ lists of failures, the three groups that it prints, its exit status and its
 cache. The tests give the game files and each game's result, so no game runs
 and no openMSX starts. Pure tier."""
 import contextlib
+import hashlib
 import io
 import os
+from pathlib import Path
 import sys
 import unittest
 from unittest import mock
@@ -14,6 +16,7 @@ import gamefile
 import games
 import msx
 import pipeline
+import snapcas
 
 MACHINE = support.VG8020
 
@@ -93,10 +96,9 @@ class Run(unittest.TestCase):
             with open(os.path.join(self.downloads, tape), "wb") as f:
                 f.write(support.BASIC_TAPE)
         self.listed()
-        # Each game's result, which the tests change, the games that ran, and
-        # the passes whose image images/ lacks.
+        # Give each pass a real published file so cache hits check its bytes.
         self.results = {name: passed() for name in self.NAMES}
-        self.ran, self.no_image, self.tools = [], set(), "tools"
+        self.ran, self.tools = [], "tools"
 
         # The capture variant whose trial passes, for each game that has one.
         self.variants = {}
@@ -105,22 +107,35 @@ class Run(unittest.TestCase):
             self.assertEqual((machine, dos), (MACHINE, self.dos))
             if variants:
                 self.tried.append(name)
-                if name in self.variants:
-                    return pipeline.Result(None, 0, pipeline.PASS, False, self.variants[name], "/images/GAME.SNP")
-                return pipeline.Result("check", 3, pipeline.NO_VARIANT, False, None, None)
-            self.ran.append(name)
-            if skip_capture:
-                self.reused.append(name)
-            return self.results[name]
+                if name not in self.variants:
+                    return pipeline.Result("check", 3, pipeline.NO_VARIANT, False, None, None)
+                result = passed()._replace(variant=self.variants[name])
+            else:
+                self.ran.append(name)
+                if skip_capture:
+                    self.reused.append(name)
+                result = self.results[name]
+            if not skip_capture and result.step != "capture":
+                snap = Path(games.snapshot_hash_path(machine, name)).parent
+                snap.mkdir(parents=True, exist_ok=True)
+                (snap / "state.txt").write_text("captured")
+            if result.passed:
+                image = self.image(name)
+                image.parent.mkdir(parents=True, exist_ok=True)
+                data = (name + (result.variant or "")).encode()
+                image.write_bytes(data)
+                result = result._replace(image=str(image), digest=hashlib.sha256(data).hexdigest())
+            return result
         self.tried, self.reused = [], []
         for patch in (mock.patch.object(games, "GAMES", self.games), mock.patch.object(games, "REPORTS", self.reports),
                       mock.patch.object(games, "OPENMSX_FAILURES", self.lists["openmsx"]),
                       mock.patch.object(games, "SNAPCAS_FAILURES", self.lists["snapcas"]),
-                      mock.patch.object(gamefile, "DOWNLOADS", self.downloads),
+                      mock.patch.multiple(gamefile, ROOT=top, DOWNLOADS=self.downloads,
+                                          IMAGES=os.path.join(top, "images")),
+                      mock.patch.dict(os.environ, SNAPCAS_KEYS=""),
                       mock.patch.object(gamefile, "game_names", return_value=list(self.NAMES)),
                       mock.patch.object(msx, "check_firmware"), mock.patch.object(msx, "version", return_value="22.0"),
                       mock.patch.object(games, "tools_hash", side_effect=lambda dos, version: self.tools),
-                      mock.patch.object(games, "image_missing", side_effect=lambda m, name, game: name in self.no_image),
                       mock.patch.object(games, "run_game", side_effect=run_game)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -144,6 +159,10 @@ class Run(unittest.TestCase):
     def report(self):
         with open(os.path.join(self.reports, MACHINE + ".txt")) as f:
             return f.read()
+
+    def image(self, name):
+        game = gamefile.read_game(os.path.join(self.games, name), MACHINE)
+        return Path(gamefile.published_path(MACHINE, game.folder, game.name))
 
     def machine_file(self, name):
         path = gamefile.machine_file(os.path.join(self.games, name), MACHINE)
@@ -318,9 +337,136 @@ class Run(unittest.TestCase):
     def test_a_pass_whose_image_is_gone_runs_again(self):
         self.results["BETA"] = failed(REBOOT)
         self.run_games()
-        self.no_image = {"ALPHA", "BETA"}
+        self.image("ALPHA").unlink()
         # A failure has no image in images/ to look for.
         self.assertEqual(self.run_games()[3], ["ALPHA"])
+
+    def test_a_changed_or_truncated_image_reuses_only_the_snapshot(self):
+        support.game_folder(os.path.join(self.games, "PACK/DELTA"), "cas DELTA.CAS\nname DELTA1\n")
+        self.run_games()
+        original = self.image("ALPHA").read_bytes()
+        self.assertEqual(self.image("PACK/DELTA").name, "DELTA1.SNP")
+        self.image("ALPHA").write_bytes(b"other")
+        self.image("PACK/DELTA").write_bytes(b"short")
+        status, out, _, ran = self.run_games()
+        self.assertEqual((status, ran), (0, ["ALPHA", "PACK/DELTA"]))
+        self.assertIn("2 reusing snapshot", out)
+        self.assertEqual(self.image("ALPHA").read_bytes(), original)
+        self.assertEqual(self.image("PACK/DELTA").read_bytes(), b"PACK/DELTA")
+        # Replacing the file with identical bytes keeps its checked result.
+        self.image("ALPHA").write_bytes(original)
+        self.assertEqual(self.run_games()[3], [])
+
+    def test_a_cache_from_before_image_digests_cannot_prove_a_pass(self):
+        self.run_games()
+        cache = Path(self.reports) / (MACHINE + ".txt.cache")
+        cache.write_text("".join(f"{n}\t{games.inputs_hash(MACHINE, n, self.tools)}\t{pipeline.PASS}\n"
+                                 for n in self.NAMES))
+        self.assertEqual(self.run_games()[3], self.NAMES)
+        self.assertEqual(sorted(self.reused), self.NAMES)
+        self.assertEqual(self.run_games()[3], [])
+
+    def test_an_image_replaced_during_publication_cannot_enter_the_cache(self):
+        run = games.run_game
+
+        def replaced(machine, name, dos, variants, skip_capture):
+            result = run(machine, name, dos, variants, skip_capture)
+            if name == "ALPHA":
+                self.image(name).write_bytes(b"unchecked")
+            return result
+
+        with mock.patch.object(games, "run_game", side_effect=replaced):
+            status, out, _, _ = self.run_games()
+        self.assertEqual(status, 3)
+        self.assertIn("differs from the checked image", out)
+        self.assertEqual(self.run_games()[3], ["ALPHA"])
+
+    def test_resume_uses_the_digests_appended_for_normal_and_variant_passes(self):
+        self.results["ALPHA"] = failed(REBOOT)
+        self.variants["ALPHA"] = "vg8020"
+        # Stop just before the sorted report replaces the incremental cache.
+        with mock.patch.object(games, "write_report", return_value=130):
+            self.assertEqual(self.run_games()[0], 130)
+        cache = games.read_cache(Path(self.reports) / (MACHINE + ".txt.cache"))
+        for name in self.NAMES:
+            self.assertEqual(cache[name].digest, hashlib.sha256(self.image(name).read_bytes()).hexdigest())
+        self.image("GAMMA").write_bytes(b"changed")
+        self.assertEqual(self.run_games()[3], ["GAMMA"])
+        self.assertEqual(self.run_games()[3], [])
+
+    def test_batch_and_snap_reject_the_same_wrong_but_playable_second_side(self):
+        wanted = hashlib.sha1(b"the intended second side").hexdigest()
+        got = hashlib.sha1(support.BASIC_TAPE).hexdigest()
+        support.game_folder(os.path.join(self.games, "ALPHA"),
+                            f"cas ALPHA.CAS\nside2 BETA.CAS\nsha1 {got} {wanted}\n")
+        argv = ["snapcas.py", "snap", "ALPHA", MACHINE, "--check", "--dos", self.dos]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(snapcas.main(), 1)
+        def run_game(machine, name, dos, variants, skip_capture):
+            return pipeline.run(os.path.join(self.games, name), machine, dos, skip_capture=skip_capture)
+
+        # Use the real pipeline for this game, up to the input error.
+        with mock.patch.object(gamefile, "game_names", return_value=["ALPHA"]), \
+                mock.patch.object(games, "run_game", side_effect=run_game), \
+                mock.patch.object(msx, "run") as emulator:
+            self.assertEqual(self.run_games("--full", "--no-fix")[0], 3)
+            emulator.assert_not_called()
+        for error in (err.getvalue(), self.report()):
+            self.assertIn("BETA.CAS", error)
+            self.assertIn(got, error)
+            self.assertIn(wanted, error)
+        self.assertFalse(self.image("ALPHA").exists())
+
+    def test_a_failed_capture_never_labels_old_state_with_the_new_input_hash(self):
+        self.run_games()
+        mark = Path(games.snapshot_hash_path(MACHINE, "ALPHA"))
+        self.assertTrue(mark.is_file())
+        (Path(self.downloads) / "ALPHA.CAS").write_bytes(b"wrong format")
+        self.results["ALPHA"] = pipeline.Result("capture", 1, "bad tape", False, None, None)
+        self.assertEqual(self.run_games("--no-fix")[0], 3)
+        self.assertTrue((mark.parent / "state.txt").is_file())
+        self.assertFalse(mark.exists())
+        with mock.patch.dict(os.environ, SNAPCAS_KEYS="1"):
+            self.assertEqual(self.run_games("--no-fix")[0], 3)
+        self.assertNotIn("ALPHA", self.reused)
+        self.assertFalse(mark.exists())
+
+    def test_an_interrupted_full_capture_invalidates_its_marker_before_it_starts(self):
+        self.run_games()
+        mark = Path(games.snapshot_hash_path(MACHINE, "BETA"))
+        self.assertTrue(mark.exists())
+        real_run = games.run_game
+
+        def interrupted(machine, name, dos, variants=False, skip_capture=False):
+            if name == "BETA":
+                self.assertFalse(mark.exists())
+                return pipeline.broken("stopped")
+            return real_run(machine, name, dos, variants, skip_capture)
+
+        with mock.patch.object(games, "run_game", side_effect=interrupted):
+            self.assertEqual(self.run_games("--full")[0], 3)
+        self.assertFalse(mark.exists())
+        self.assertEqual(self.run_games()[3], ["BETA"])
+        self.assertNotIn("BETA", self.reused)
+
+    def test_a_completed_capture_is_reusable_after_a_build_failure(self):
+        self.results["BETA"] = pipeline.Result("build", 1, "no room", False, None, None)
+        self.assertEqual(self.run_games("--no-fix")[0], 3)
+        self.tools = "fixed builder"
+        self.results["BETA"] = passed()
+        self.assertEqual(self.run_games("--no-fix")[0], 0)
+        self.assertIn("BETA", self.reused)
+
+    def test_a_marker_that_cannot_be_removed_stops_only_its_game(self):
+        mark = Path(games.snapshot_hash_path(MACHINE, "BETA"))
+        mark.mkdir(parents=True)
+        status, out, _, ran = self.run_games()
+        self.assertEqual((status, ran), (3, ["ALPHA", "GAMMA", "PACK/DELTA"]))
+        self.assertIn("cannot invalidate the snapshot", out)
+        self.assertTrue(mark.is_dir())
+        mark.rmdir()
+        self.assertEqual(self.run_games()[3], ["BETA"])
 
     def test_a_game_file_without_its_tape_is_not_run_and_fails(self):
         os.remove(os.path.join(self.downloads, "DELTA.CAS"))

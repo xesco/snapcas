@@ -9,3 +9,7 @@ cas SUPER22.CAS
 sha1 87a47d93548a00c741d6ae3eab5af8d06959b618
 url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.22%20(giugno%201989)%20-%20cas_22.zip
 start ENDURA
+
+# The routine at 1E6Dh writes the table at 1EAEh to the PSG. Use B7h in
+# register 7 so port A stays an input while the same noise channel plays.
+patch side1:19DD3 07 F7 08 1F > 07 B7 08 1F

@@ -1,4 +1,29 @@
 # The Way Of The Tiger (1986)(Gremlin Graphics Software)(GB)(Tape 1 of 2 Side A - Master Program)[BLOAD'CAS-',R]
 cas THE-WAYA.CAS
-sha1 f9bf412416017fad68c8f09bd898f1b1e9dbc775
-url https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(1986)(Gremlin%20Graphics%20Software)(GB)(Tape%201%20of%202%20Side%20A%20-%20Master%20Program)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# Load Unarmed Combat from the matching cassette after the master program.
+side2 TWOTA1.CAS
+
+# Check the master and the fight separately before using either tape.
+sha1 f9bf412416017fad68c8f09bd898f1b1e9dbc775 ffd4fee6d72a8b12558bd1f45f6c9d0866e47c82
+
+# Use both sides from the same edition.
+url https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(1986)(Gremlin%20Graphics%20Software)(GB)(Tape%201%20of%202%20Side%20A%20-%20Master%20Program)%5BBLOAD%27CAS-%27%2CR%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/The%20Way%20Of%20The%20Tiger%20(1986)(Gremlin%20Graphics%20Software)(GB)(Tape%201%20of%202%20Side%20B%20-%20Unarmed%20Combat).zip
+
+# The 40 KB fight loads up to FFFEh. Put the tape service in the padding at
+# F9C9h to FAC8h, with room for the SX-2 resident calls.
+service at F9E1
+
+# Check each store without putting a return address on the stack inside the
+# area being loaded.
+patch page0:3753 02 D9 DD 23 > C3 C0 37 00
+
+# Skip the zero fill over F9C9h to FAC8h. Still checksum each byte and advance
+# IX normally.
+patch page0:37C0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 DF FF FF > 21 37 06 09 30 06 11 00 FF 19 30 01 02 D9 DD 23 C3 57 37
+
+# Start the mixer at B8h so the music at A182h keeps PSG port B as an output.
+patch side2:41B5 3E 38 32 24 A3 > 3E B8 32 24 A3
+
+# Adjust the XOR checksum for the mixer byte.
+patch side2:A018 90 > 10

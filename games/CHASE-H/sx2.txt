@@ -21,3 +21,8 @@ patch page3:3D31 FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE 
 patch page3:3D52 FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 patch page3:3D73 FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 patch page3:3DE1 FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE FE > 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# The loader leaves different bytes at FD10h from those expected by the patch.
+# Capture with slot 0 unexpanded so the game starts with the correct memory
+# layout.
+capture sx2-noexp0

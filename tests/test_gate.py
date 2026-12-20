@@ -4,8 +4,10 @@ tells a check that fails from a run that broke. The tests give check.py the
 reports and the ends of openMSX, on a game whose snapshot they write, and
 start no openMSX. The check's Tcl runs in tests/test_check.py. Pure tier."""
 import contextlib
+import hashlib
 import io
 import os
+from pathlib import Path
 import subprocess
 import sys
 import unittest
@@ -16,6 +18,8 @@ import build
 import check
 import gamefile
 import msx
+import pipeline
+import snapcas
 from snapshot import Snapshot
 
 MACHINE = support.VG8020
@@ -119,7 +123,13 @@ class Gate(unittest.TestCase):
     report that it leaves, its exit status, or its error."""
 
     def setUp(self):
-        self.folder = support.snapshot_game(os.path.join(support.temp(self), "GAME"), MACHINE)
+        # A custom game and its work and publication folders, all in this test's tree.
+        root = support.temp(self)
+        project = mock.patch.multiple(gamefile, ROOT=root, CUSTOM=os.path.join(root, "custom"),
+                                      IMAGES=os.path.join(root, "images"))
+        project.start()
+        self.addCleanup(project.stop)
+        self.folder = support.snapshot_game(os.path.join(gamefile.CUSTOM, "GAME"), MACHINE)
         build.write_image(self.folder, MACHINE, self.folder)
         self.out = gamefile.out_folder(MACHINE, self.folder)
         self.report = os.path.join(self.out, "check", "report.txt")
@@ -128,7 +138,8 @@ class Gate(unittest.TestCase):
         # A home of the test's own, for the check's savestates.
         self.home = support.temp(self)
         os.makedirs(os.path.join(self.home, "savestates"))
-        for patch in (mock.patch.dict(os.environ, OPENMSX_HOME=self.home), mock.patch.object(msx, "make_disk")):
+        for patch in (mock.patch.dict(os.environ, OPENMSX_HOME=self.home, SNAPCAS_KEYS=""),
+                      mock.patch.object(msx, "make_disk")):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -159,6 +170,158 @@ class Gate(unittest.TestCase):
         with self.left(PASSES):
             self.assertEqual(self.check(), (0, PASSES))
             self.assertEqual(self.main(), (0, PASSES, ""))
+
+    def publish(self):
+        """Publish the unchecked image, then build it again for a check."""
+        self.card = support.temp(self)
+        published = gamefile.publish(MACHINE, self.folder)
+        build.write_image(self.folder, MACHINE, self.folder)
+        return Path(published)
+
+    def sync(self, machine=MACHINE):
+        out, err = io.StringIO(), io.StringIO()
+        argv = ["snapcas.py", "sync", machine, self.card]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(snapcas.main(), 0, err.getvalue())
+        return out.getvalue(), err.getvalue()
+
+    def test_sync_warns_for_the_exact_failed_image_even_after_other_variant_trials(self):
+        published = self.publish()
+        original = published.read_bytes()
+        self.assertEqual(self.sync()[1], "")
+        with self.left("point 1: fail\n"):
+            self.assertEqual(self.check()[0], 3)
+            # A different variant overwrites both the work image and check/report.txt.
+            (Path(self.out) / "GAME.SNP").write_bytes(b"variant")
+            self.assertEqual(self.check()[0], 3)
+        target = Path(self.card) / "SNAPCAS" / "CUSTOM" / "GAME.SNP"
+        target.write_bytes(b"old")
+        out, err = self.sync()
+        self.assertIn("warning", err)
+        self.assertIn("GAME.SNP", err)
+        self.assertIn("--check", err)
+        self.assertIn("copied 1, unchanged 1", out)
+        self.assertEqual(target.read_bytes(), original)
+        self.assertEqual(self.sync()[1], err)
+        # Rechecking the original clears only its own warning.
+        build.write_image(self.folder, MACHINE, self.folder)
+        with self.left(PASSES):
+            self.assertEqual(self.check()[0], 0)
+        self.assertEqual(self.sync()[1], "")
+        published.write_bytes(b"variant")
+        self.assertIn("warning", self.sync()[1])
+
+    def test_a_failed_replacement_does_not_flag_an_older_image_or_another_machine(self):
+        published = self.publish()
+        other = Path(gamefile.published_path(support.PHC28S, self.folder, "GAME"))
+        other.parent.mkdir(parents=True)
+        other.write_bytes(b"replacement")
+        (Path(self.out) / "GAME.SNP").write_bytes(b"replacement")
+        with self.left("point 1: fail\n"):
+            self.assertEqual(self.check()[0], 3)
+        self.assertEqual(self.sync()[1], "")
+        self.assertEqual(self.sync(support.PHC28S)[1], "")
+        published.write_bytes(b"replacement")
+        self.assertIn("warning", self.sync()[1])
+
+    def test_a_broken_check_neither_sets_nor_clears_a_warning(self):
+        self.publish()
+        with self.left(None), self.assertRaises(msx.Failure):
+            self.check()
+        # A report can exist but still have no verdict from the emulator.
+        with self.left(""):
+            self.check()
+        self.assertEqual(self.sync()[1], "")
+        with mock.patch.dict(os.environ, SNAPCAS_KEYS="1"), self.left("point 1: pass\npoint 4: fail\n"):
+            self.assertEqual(self.check()[0], 3)
+        with self.left("point 1: pass\n"), self.assertRaises(msx.Failure):
+            self.check()
+        self.assertIn("SNAPCAS_KEYS=1", self.sync()[1])
+        with self.left(PASSES):
+            self.check()
+            self.assertIn("SNAPCAS_KEYS=1", self.sync()[1])
+            with mock.patch.dict(os.environ, SNAPCAS_KEYS="1"):
+                self.check()
+        self.assertEqual(self.sync()[1], "")
+
+    def test_the_disk_and_warning_use_the_same_bytes_when_the_work_image_changes(self):
+        published = self.publish()
+        original = published.read_bytes()
+        work = Path(self.out) / "GAME.SNP"
+
+        def import_files(disk, files, size):
+            work.write_bytes(b"next build")
+            image = next(Path(p) for p in files if os.path.basename(p) == "GAME.SNP")
+            self.assertEqual(image.read_bytes(), original)
+
+        with mock.patch.object(msx, "make_disk", side_effect=import_files), self.left("point 1: fail\n"):
+            self.assertEqual(self.check()[0], 3)
+        self.assertIn("warning", self.sync()[1])
+        published.write_bytes(work.read_bytes())
+        self.assertEqual(self.sync()[1], "")
+
+        # A pass must give the batch runner that same imported image's digest.
+        work.write_bytes(original)
+        with mock.patch.object(msx, "make_disk", side_effect=import_files), self.left(PASSES):
+            self.assertEqual(check.check_image(self.folder, MACHINE, self.dos),
+                             (0, PASSES, hashlib.sha256(original).hexdigest()))
+
+    def test_a_warning_file_error_does_not_change_the_check_result(self):
+        self.publish()
+        (Path(self.out) / "failed-checks").write_bytes(b"occupied")
+        with self.left("point 1: fail\n"):
+            status, out, err = self.main()
+        self.assertEqual((status, out), (3, "point 1: fail\n"))
+        self.assertIn("warning", err)
+        self.assertEqual((Path(self.out) / "failed-checks").read_bytes(), b"occupied")
+
+    def test_a_new_build_during_a_check_cannot_replace_the_previous_published_image(self):
+        published = self.publish()
+        published.write_bytes(b"previous image")
+        work = Path(self.out) / "GAME.SNP"
+
+        def new_build(step):
+            if step.name == "check":
+                work.write_bytes(b"later build")
+
+        with self.left(PASSES), self.assertRaisesRegex(gamefile.GameFileError, "changed during the check"):
+            pipeline.run(self.folder, MACHINE, self.dos, skip_capture=True, show=new_build)
+        self.assertEqual(published.read_bytes(), b"previous image")
+        self.assertEqual(work.read_bytes(), b"later build")
+
+    def test_publication_checks_and_moves_the_same_file(self):
+        published = self.publish()
+        published.write_bytes(b"previous image")
+        work = Path(self.out) / "GAME.SNP"
+        checked = work.read_bytes()
+        image_digest = gamefile.image_digest
+
+        def next_build(path):
+            digest = image_digest(path)
+            work.write_bytes(b"later build")
+            return digest
+
+        with mock.patch.object(gamefile, "image_digest", side_effect=next_build):
+            gamefile.publish(MACHINE, self.folder, hashlib.sha256(checked).hexdigest())
+        self.assertEqual(published.read_bytes(), checked)
+        self.assertEqual(work.read_bytes(), b"later build")
+
+    def test_a_failed_publish_keeps_both_the_work_and_previous_images(self):
+        published = self.publish()
+        published.write_bytes(b"previous image")
+        work = Path(self.out) / "GAME.SNP"
+        original = work.read_bytes()
+        replace = os.replace
+
+        def fail_publish(source, target):
+            if Path(target) == published:
+                raise OSError("cannot publish")
+            replace(source, target)
+
+        with mock.patch.object(os, "replace", side_effect=fail_publish), self.assertRaises(OSError):
+            gamefile.publish(MACHINE, self.folder, hashlib.sha256(original).hexdigest())
+        self.assertEqual(published.read_bytes(), b"previous image")
+        self.assertEqual(work.read_bytes(), original)
 
     def test_a_point_that_fails_gives_exit_status_3(self):
         for point in (1, 2, 3, 4):

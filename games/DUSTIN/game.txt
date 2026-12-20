@@ -2,3 +2,7 @@
 cas DUSTIN.CAS
 sha1 b01e3feea76a7610b004a955248d12e624bae350
 url https://download.file-hunter.com/Games/MSX1/CAS/Dustin%20(1987)(Dinamic%20Software)(es)%5BRUN%27CAS-%27%5D.zip
+
+# When the music stops, the routine at EA31h calls WRTPSG with FFh in register
+# 7. BFh leaves the same channels silent and keeps PSG port A as an input.
+patch side1:3AE0 1E FF 3E 07 C3 93 00 > 1E BF 3E 07 C3 93 00

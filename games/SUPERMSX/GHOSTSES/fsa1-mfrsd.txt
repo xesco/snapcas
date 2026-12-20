@@ -1,0 +1,5 @@
+# Lines for the Panasonic FS-A1 with a MegaFlashROM SCC+ SD.
+
+# With the MegaFlashROM present, the stack wraps around after restore. Capture
+# on the bare FS-A1 so the loader uses internal RAM.
+capture fsa1

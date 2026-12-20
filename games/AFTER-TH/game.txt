@@ -2,3 +2,11 @@
 cas AFTER-TH.CAS
 sha1 ac724291c33126b5617f47201c4372eec06eff05
 url https://download.file-hunter.com/Games/MSX1/CAS/After%20the%20War%20(1989)(Dinamic%20Software)(es)(Side%20A)%5BRUN%27CAS-%27%5D.zip
+
+# Start the mixer's working copy at D340h with PSG port B set to output. The
+# low six bits still mute the same channels.
+patch page3:1330 3E 3F 32 40 D3 > 3E BF 32 40 D3
+
+# The initial sound table sends 3Fh directly to register 7 through WRTPSG. Use
+# BFh here as well to keep port B set to output.
+patch page3:1349 07 3F FF > 07 BF FF

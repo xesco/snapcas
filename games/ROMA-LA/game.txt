@@ -2,3 +2,8 @@
 cas ROMA-LA.CAS
 sha1 8d1b23f56d07887e262b838cf49481c3ea103009
 url https://download.file-hunter.com/Games/MSX1/CAS/Roma%20-%20La%20Conquista%20del%20Imperio%20(1986)(Idealogic)(es)%5BRUN%27CAS-%27%5D.zip
+
+# BASIC turns the motor off at byte 5,720, then waits before loading ROMA2,
+# RAMCA, the two screens and ROMA. Let the cassette player read all 47,900
+# bytes before taking the snapshot at the prompt to recover a game.
+snapshot at 285

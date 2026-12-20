@@ -35,19 +35,38 @@ This document covers how `bin/SNAPCAS.COM` restores a `.SNP` image on real hardw
 |---|---|---|
 | **1 — Restore fidelity** | At the exact tail `JP`, compares every kept RAM page (excluding `build.txt`'s patched ranges and `FCC9h`–`FD88h` clear), VRAM, CPU registers, slots, mapper registers, VDP/palette/VRAM pointer, and PSG state against `snap/`. | Restorer exits with an error message, tail `JP` never executes within timeout, or any register/memory byte differs. |
 | **2 — Page 3 protection** | Watchpoints monitor the tape service's page 3 block(s), `sub0`, `rescode`, and `resstack` (when `SP` is outside `resstack`) during the 60 s run. | The game writes into any guarded byte (excluding `E_STOP` writes from the service itself, or tape-service writes after the tape reaches its end). |
-| **3 — Stability (no crash/reboot)** | Watches for `SNAPCAS.COM` starting again, the BIOS boot screen appearing at 2+ savestates, `RST 38h` (`FFh`) execution count, and `0038h` entries with `SP < 0100h`. | Reboots to DOS or boot screen, executes >100,000 `FFh` (`RST 38h`) bytes, or enters `0038h` with >32 distinct `SP` values below `0100h`. Intentional loader resets that start the game pass. |
+| **3 — Stability** | Watches for restarts of `SNAPCAS.COM`, the BIOS boot screen at 2+ savestates, `RST 38h` execution, stack wraparound and stalled BIOS tape reads. | Reboots to DOS or boot screen, executes >100,000 `FFh` (`RST 38h`) bytes, enters `0038h` with >32 distinct `SP` values below `0100h`, or remains in the BIOS tape reader as described below. Intentional loader resets that start the game pass. |
 | **4 — No BASIC error** | Inspects text screens at savestates for standard MSX-BASIC error messages (e.g. `Syntax error in ...`, `Overflow in ...`). | Any BASIC error message appears. Games intentionally pausing at `Ok` without an error pass. |
+
+For an image without tape service, point 3 checks for a stalled read **at restore and at all six samples**. The motor must be on, interrupts disabled, the main ROM selected in page 0 and the interrupt counter (`JIFFY` at `FC9Eh`) unchanged throughout. The PC must be in the BIOS tape reader (`1A63h`–`1B44h`) or in a page 0 helper with an immediate return address in the reader. At the tail's jump the check uses its target for the game's PC. This also covers older snapshots and fixed-time captures.
+
+If only the six later samples show the wait, point 3 reports it as a note. A game can start a new read to load a saved position from the player's own cassette. This happens in the later parts of Gnome Ranger and Knight Orc. A wait that starts after the first sample can go undetected.
 
 ### Gameplay-start key mode (`SNAPCAS_KEYS=1`)
 
 Setting `SNAPCAS_KEYS=1` injects simulated keypresses during the 60-second check to exercise menus and gameplay startup: `Space` at 15 s, `0` at 25 s, `1` at 35 s, and `Space` at 45 s. This catches post-menu overwrites of `rescode`/`resstack`, tape service collisions, and Spectrum `OUT (0FEh),A` or MSX1 BIOS crashes that idle title screens hide. (Pure BASIC programs waiting for input may report a false-positive `Syntax error` on `0`/`1`.)
 
+### Warnings during card sync
+
+For shipped and custom games, a failed check leaves an empty file in `out/work/<machine>/<game>/failed-checks/` named after the image's SHA-256 digest. Runs with `SNAPCAS_KEYS=1` add the suffix `-keys`. Each capture variant replaces `check/report.txt`, so [sync](../CLI.md#sync) uses these files to identify the exact image that failed. A pass removes only the matching file. An interrupted check leaves prior results alone.
+
+Older reports lack an image digest. If the work folder is missing or predates this feature, run `snap --check` again to establish a result.
+
 ## Batch runner
 
-`make games MACHINE=<machine>` invokes `tools/games.py`, which runs `tools/pipeline.py` across all 1,544 games in parallel:
+`make games MACHINE=<machine>` invokes `tools/games.py`, which runs `tools/pipeline.py` across the shipped games in parallel. `FULL=1` bypasses both levels of caching.
 
-- **Two-level incremental hashing:**
-  - **Capture hash (`snap/.hash`):** Covers tapes, game/machine files, `openMSX` version, and `CAPTURE_TOOLS`. When unchanged, `pipeline.py` runs with `--skip-capture`.
-  - **Full hash (`out/games/<machine>.txt`):** Adds `build.py`, `resident.py`, `check.py`, `bin/SNAPCAS.COM`, `bin/SERVICE.BIN`, DOS files, and `SNAPCAS_KEYS`. Unchanged passing games are skipped entirely unless `FULL=1` is set.
-- **Automatic variant retry (`FIX=1` default):** When a game without a `capture` line fails, `pipeline.py` retries each `variant` in the machine file in order. If a variant passes, `games.py` writes `capture <variant>` (with an explanatory comment) into `games/<GAME>/<machine>.txt` automatically. Pass `FIX=0` to disable.
-- **Failure classification:** Results are grouped against `tests/openmsx-failures.txt` and `tests/snapcas-failures.txt`; `make games` exits non-zero only if an unlisted game fails. Passing images are copied to `images/<machine>/<GAME>/`.
+| What the runner reuses | Conditions |
+|---|---|
+| A passing result | The inputs match and the published `.SNP` has the SHA-256 digest of the bytes that passed in openMSX. |
+| A snapshot for a new build and check | `snap/state.txt` exists and `snap/.hash` matches the tapes, game and machine files, openMSX version and `CAPTURE_TOOLS`. |
+
+Before a fresh capture or variant trial, the runner removes `snap/.hash`. A failed capture cannot give leftover state a new hash. A completed capture can still be reused after a build or check failure. When a variant passes, the runner writes the commented `capture <variant>` line, then records both hashes using the updated game files. `FIX=0` disables variant retries and these edits.
+
+Before publishing a checked image, the pipeline moves the work file to a private name and compares its digest with the bytes imported into openMSX. A new build can write to the original path without changing the file being published. If the digest differs, the previous published image stays in place and the next batch retries the game.
+
+The report in `out/games/<machine>.txt` has one result per game. The cache in `out/games/<machine>.txt.cache` stores the game path, input hash, checked image digest (empty on failure), and result as four tab-separated fields. The input hash also covers the build and check tools, binaries, DOS files and `SNAPCAS_KEYS`. Runs with gameplay keys use `<machine>-keys.txt` and a separate cache.
+
+The runner appends completed results as it goes, then rewrites the cache in game order. It ignores incomplete lines and old entries without the digest field. A missing or changed image triggers a rebuild and check.
+
+The runner groups failures using `tests/openmsx-failures.txt` and `tests/snapcas-failures.txt`. Unlisted failures make the batch exit with an error.

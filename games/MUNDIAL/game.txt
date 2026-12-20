@@ -3,3 +3,8 @@ cas MUNDIAL.CAS
 side2 MUNDIALB.CAS
 sha1 4085a2dc799d983658963dff4ac708fe181497b1 84fa2d77ee0b72a6dc25a4cbc661ed70b7501dd5
 url https://download.file-hunter.com/Games/MSX1/CAS/Mundial%20de%20Futbol%20(1990)(Opera%20Soft)(es)(Side%20A)%5BBLOAD%27CAS-%27%2CR%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Mundial%20de%20Futbol%20(1990)(Opera%20Soft)(es)(Side%20B)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The player writes the mixer byte at B794h even before the music starts. Set
+# bit 7 on output. Test the next byte's noise flag with ADD A,A and RET NC,
+# then rotate back with bit 7 clear.
+patch side1:E730 3A 94 B7 4F 3E 07 CD 26 81 3A 93 B7 CB 7F C8 CB BF > 3A 94 B7 F6 80 4F 3E 07 CD 26 81 3A 93 B7 87 D0 0F

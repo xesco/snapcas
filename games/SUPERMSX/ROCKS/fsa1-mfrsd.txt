@@ -1,0 +1,6 @@
+# Lines for the Panasonic FS-A1 with a MegaFlashROM SCC+ SD.
+
+# With pages 1 to 3 in the MegaFlashROM mapper, the stack reaches FFFFh and
+# the game crashes. Capture on the bare FS-A1 to keep the game in internal
+# RAM.
+capture fsa1

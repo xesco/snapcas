@@ -1,0 +1,6 @@
+# Lines for the Philips VG-8020 with a Carnivore2.
+
+# The stack reaches FFFFh, the Carnivore2's subslot register, after the second
+# part loads. Capture without the cartridge to put the stack in the VG-8020's
+# unexpanded slot 3.
+capture vg8020

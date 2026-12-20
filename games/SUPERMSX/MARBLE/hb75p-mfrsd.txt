@@ -1,0 +1,6 @@
+# Lines for the Sony HB-75P with a MegaFlashROM SCC+ SD.
+
+# The tape service needs page 0 of the DOS mapper, which the game also uses.
+# Capture without the MegaFlashROM so the game runs in the HB-75P's internal
+# RAM.
+capture hb75p

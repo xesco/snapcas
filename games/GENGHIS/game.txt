@@ -2,3 +2,28 @@
 cas GENGHIS.CAS
 sha1 92ad4231017923f21482dfcdc5068c347d9fcaf0
 url https://download.file-hunter.com/Games/MSX1/CAS/Genghis%20Khan%20(1991)(Positive)%5BRUN%27CAS-%27%5D.zip
+
+# The sound effects start with the mixer at 4674h set to 3Fh. Start at BFh to
+# keep PSG port B as an output while all channels are silent.
+patch page1:66A 3E 3F 32 74 46 > 3E BF 32 74 46
+
+# Preserve bit 7 when the player applies the mixer mask for effect 1 at 4637h.
+patch page1:6B2 07 24 1F > 07 24 9F
+
+# Preserve bit 7 when the player applies the mixer mask for effect 2 at 4637h.
+patch page1:6CA 07 09 36 > 07 09 B6
+
+# Preserve bit 7 when the player applies the mixer mask for effect 3 at 4637h.
+patch page1:6DC 07 12 2D > 07 12 AD
+
+# Preserve bit 7 when the player applies the mixer mask for effect 4 at 4637h.
+patch page1:6EC 07 09 3E > 07 09 BE
+
+# Preserve bit 7 when the player applies the mixer mask for effect 5 at 4637h.
+patch page1:722 07 09 3E > 07 09 BE
+
+# Preserve bit 7 when the player applies the mixer mask for effect 6 at 4637h.
+patch page1:73E 07 09 3E > 07 09 BE
+
+# Preserve bit 7 when the player applies the mixer mask for effect 7 at 4637h.
+patch page1:7E0 07 09 3E > 07 09 BE

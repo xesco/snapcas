@@ -7,3 +7,17 @@
 # to 3, 55h for RAM in every page, 50h for BASIC, with SLTTBL's entry for slot 0
 # at FCC5h where a ROM image looks up its slot, and 84h as RAM's slot ID.
 patch side1:1A75A 26 00 C6 01 D3 A8 4F 7E 2F 77 BE 79 20 F4 26 40 C6 04 D3 A8 4F 7E 2F 77 BE 79 20 F4 32 FD FF E6 FC 32 FE FF 21 00 90 11 00 00 01 00 40 ED B0 > 3A FF FF 2F F5 3E 55 32 FF FF 21 00 90 11 00 00 01 00 40 ED B0 F1 32 FF FF 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+# ALIAN2 copies to page 1. Select the Extra-Mapper there and skip the
+# primary slot search, as in games/ALIANTAN.
+patch side2:63F2 26 40 C6 04 D3 A8 4F > 3E 54 32 FF FF 18 0A
+
+# Use the space left by the search to restore BASIC's subslots after the
+# copy, then resume at D023h.
+patch side2:63F9 7E 2F 77 BE 79 20 F4 32 FE > F1 3E 50 32 FF FF C3 23 D0
+
+# Send the end of ALIAN2's copy to the restore code at D00Bh.
+patch side2:640E F1 D3 A8 > C3 0B D0
+
+# ALIAN3 switches all four pages to the Extra-Mapper before starting.
+patch side2:B574 3A FD FF D3 A8 > 3E 55 32 FF FF

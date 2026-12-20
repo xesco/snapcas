@@ -1,0 +1,6 @@
+# Lines for the Philips NMS 8250 with a Carnivore2.
+
+# After PANTLL, the write of D0h at DBDAh switches page 3 away from the loader
+# and the machine resets. Capture without the Carnivore2 so RAMCA can copy
+# both screens.
+capture nms8250

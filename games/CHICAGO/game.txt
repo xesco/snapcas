@@ -2,3 +2,11 @@
 cas CHICAGO.CAS
 sha1 be812df24e7c439853ddfd23f8f2ecd242b2207f
 url https://download.file-hunter.com/Games/MSX1/CAS/Chicago%2030%27s%20(1988)(Topo%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The music player updates only the channel bits in the mixer byte at ADADh.
+# Set bit 7 in the initial value so PSG port B stays an output.
+patch side1:82D6 00 > 80
+
+# Keep the same mixer channels with PSG port B set to output when the effect
+# at A095h plays.
+patch page2:20A0 07 2F > 07 AF

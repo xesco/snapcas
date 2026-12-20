@@ -2,3 +2,11 @@
 cas AVENTURB.CAS
 sha1 3f6e2c9a382a76370d1f25dc495189dc24f149f9
 url https://download.file-hunter.com/Games/MSX1/CAS/Aventura%20Espacial%2C%20La%20(1990)(Aventuras%20AD)(es)(Side%20B)%5BRUN%27CAS-%27%5D.zip
+
+# The music routine starts the mixer at 38h in 0200h. Set bit 7 so PSG port B
+# stays an output.
+patch page0:14F 3E 38 32 00 02 > 3E B8 32 00 02
+
+# The noise routine replaces the mixer byte. Keep bit 7 in both values without
+# changing the tone or noise channels.
+patch page0:1DD 3E 2A 28 02 3E 28 32 00 02 > 3E AA 28 02 3E A8 32 00 02

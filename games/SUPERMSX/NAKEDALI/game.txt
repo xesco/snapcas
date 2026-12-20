@@ -9,3 +9,14 @@ cas SUPER19B.CAS
 sha1 f2627777fcf65ba6e4a781f22eb9f9477d5c969d
 url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.19%20(febbraio%201989)%20-%20cas_19.zip
 start NAKALI
+
+# NAKAL3 clears the MSX2 copies of the VDP registers and the machine resets.
+# Stop its hook fill at FFC9h so the game reaches the title screen.
+patch side1:1A248 01 58 02 > 01 2A 02
+
+# The title music writes FEh to register 7. Use BEh to keep port A as an input
+# when the first tone sounds.
+patch side1:150DC 1E FE 3E 07 CD 93 00 > 1E BE 3E 07 CD 93 00
+
+# When the tone stops, keep port A as an input in the matching mute command.
+patch side1:150EC 1E FF 3E 07 CD 93 00 > 1E BF 3E 07 CD 93 00

@@ -1,0 +1,5 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# With slot 0 expanded, the machine resets less than a second after restore.
+# Capture with slot 0 unexpanded so the loader reaches the game.
+capture sx2-noexp0

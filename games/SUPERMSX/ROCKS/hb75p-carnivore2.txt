@@ -1,0 +1,6 @@
+# Lines for the Sony HB-75P with a Carnivore2.
+
+# After restore the stack wraps around as the CPU repeatedly enters 0038h.
+# Capture without the Carnivore2 so the game starts with the correct memory
+# layout.
+capture hb75p

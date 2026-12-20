@@ -2,3 +2,13 @@
 cas MAD-MIDE.CAS
 sha1 1a6e95d95020c5daca9ed2bfd47453d2e142c429
 url https://download.file-hunter.com/Games/MSX1/CAS/Mad%20Mix%202%20-%20En%20el%20Castillo%20de%20los%20Fantasmas%20(1990)(Topo%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# Set bit 7 in the first channel mask at 255Ch after the loader checks the
+# block. The title player leaves PSG port B as output.
+patch page0:255C 16 09 3A E7 26 > 16 89 3A E7 26
+
+# Keep the same mask in the second player after the next load.
+patch side1:107B2 16 09 3A F4 A2 > 16 89 3A F4 A2
+
+# Update the XOR checksum of the later block for the change to bit 7.
+patch side1:11D75 F6 > 76

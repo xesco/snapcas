@@ -1,0 +1,6 @@
+# Lines for the Philips VG-8020 with a Carnivore2.
+
+# With page 3 in the Carnivore2 and the game in slot 3, the restored CPU runs
+# FFh bytes. Capture without the cartridge to keep pages 1 to 3 together in
+# the VG-8020's RAM.
+capture vg8020

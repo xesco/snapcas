@@ -3,3 +3,13 @@
 cas SATAN.CAS
 sha1 11ac33530518b1296a689e430e90996df39145cd
 url https://download.file-hunter.com/Games/MSX1/CAS/Satan%20(1989)(Dinamic%20Software)(Side%20A)%5BRUN%27CAS-%27%5D.zip
+
+# A music interrupt can select register 7 between the joystick code's
+# selection of register 15 and the write at AD19h. Route both joystick reads
+# through the gap at F42Dh.
+patch side1:8716 01 03 AF > C3 2D F4
+
+# Save the interrupt state and disable interrupts while AD0Bh reads both
+# joysticks. Load BC as in the original code and re-enable interrupts only if
+# they were enabled on entry.
+patch side1:CE63 00 00 00 00 00 00 00 00 00 00 00 00 00 00 > ED 57 F5 F3 01 03 AF CD 0B AD F1 E0 FB C9

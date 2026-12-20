@@ -6,3 +6,7 @@
 # capture variant. The part goes to D3E1h to D47Eh, which hold zeros at the snapshot
 # and in the check's minute of play.
 service at D3E1
+
+# D3E1h to D47Eh contain data where the tape service needs free space. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0

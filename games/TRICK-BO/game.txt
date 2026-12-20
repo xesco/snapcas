@@ -2,3 +2,8 @@
 cas TRICK-BO.CAS
 sha1 acfc70613a2240d1e40536aa856533480e53abb2
 url https://download.file-hunter.com/Games/MSX1/CAS/Trick%20Boy.%20Pinball%20(1984)(T%26E%20Soft)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# With SP at 0000h the first push writes FFFFh, switching subslots on expanded
+# RAM. Put the stack at FFE7h below the MSX2 BIOS work area so the game
+# reaches the pinball table.
+patch side1:129 31 00 00 > 31 E7 FF

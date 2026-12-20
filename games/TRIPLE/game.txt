@@ -3,3 +3,7 @@ cas TRIPLE.CAS
 side2 TRIPLEB.CAS
 sha1 eedc0b2117ab924c8164d000a6897d70708d2883 8adbe539649af732d4c17018fbd188edc3539418
 url https://download.file-hunter.com/Games/MSX1/CAS/Triple%20Comando%20(1988)(Dro%20Soft)(es)(Side%20A)%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Triple%20Comando%20(1988)(Dro%20Soft)(es)(Side%20B)%5BRUN%27CAS-%27%5D.zip
+
+# The game copies its music player to page 3. In the source copy, set bit 7
+# with the first channel's mixer mask to keep port B set to output at F79Ah.
+patch page1:3D6 16 09 3A 91 F7 > 16 89 3A 91 F7

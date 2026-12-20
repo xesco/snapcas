@@ -9,3 +9,7 @@ cas SUPER25B.CAS
 sha1 1de8848f0d4de7aaa2b7969754512524017eaca3
 url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.25%20(Dicembre%201989)%20-%20cas_25.zip
 start PRISON
+
+# When the music stops, the routine at EA31h calls WRTPSG with FFh in register
+# 7. BFh leaves the same channels silent and keeps PSG port A as an input.
+patch side1:1D5FD 1E FF 3E 07 C3 93 00 > 1E BF 3E 07 C3 93 00

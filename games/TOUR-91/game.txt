@@ -3,3 +3,14 @@ cas TOUR-91.CAS
 side2 TOUR-91B.CAS
 sha1 3d312101276198e9c18d593e42b94b5a0da5d54d 526c6dcc89fb7c19b2cc2257f90c03d308992699
 url https://download.file-hunter.com/Games/MSX1/CAS/Tour%2091%20(1991)(Topo%20Soft)(es)(Side%20A)%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Tour%2091%20(1991)(Topo%20Soft)(es)(Side%20B)%5BRUN%27CAS-%27%5D.zip
+
+# The title music uses the mixer at 4F6Ch. Keep bit 7 set with the first
+# channel's mask so PSG port B stays an output.
+patch page1:DDA 16 09 3A 63 4F > 16 89 3A 63 4F
+
+# The second player writes to register 7 at 9DA4h when the race starts. Set
+# bit 7 in the first mask for its mixer at 9E92h too.
+patch side1:F641 16 09 3A 89 9E > 16 89 3A 89 9E
+
+# Update the XOR checksum of the later block for the change to bit 7.
+patch side1:FEE1 ED > 6D

@@ -1,0 +1,5 @@
+# Lines for the Sony HB-75P with a Carnivore2.
+
+# With the Carnivore2 present the loader leaves page 2 outside the captured
+# RAM. Capture with the internal RAM so the music routine is in the image.
+capture hb75p

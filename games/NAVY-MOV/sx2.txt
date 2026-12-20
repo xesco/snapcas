@@ -1,0 +1,5 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# The snapshot lacks the page 2 RAM needed for the controls patch. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0

@@ -4,3 +4,7 @@
 # writes over the tape service's entries at FCE1h, so the whole service goes
 # into T0.
 service t0
+
+# After restore the game repeatedly enters 0038h and the stack wraps around.
+# Capture without the Carnivore2 so the loader finds the internal RAM first.
+capture hb75p

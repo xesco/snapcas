@@ -2,3 +2,8 @@
 cas ECHEC.CAS
 sha1 28853cedcd8ab5b4f71b0d272a257bc308e7b1e2
 url https://download.file-hunter.com/Games/MSX1/CAS/Echec%20(1985)(Loriciels)%5BSide%20A)%5BRUN%27CAS-%27%2Cr%5D.zip
+
+# The first BLOAD reads CODEFEN1 up to FFFFh. On MSX2 the padding from FFCAh
+# overwrites BIOS hooks, VDP register copies and the main ROM slot. SCREEN 2
+# on line 110 then resets the machine. Stop at FFC9h as on side B.
+patch side1:982 FF FF > C9 FF

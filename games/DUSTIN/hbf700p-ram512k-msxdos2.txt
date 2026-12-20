@@ -1,0 +1,6 @@
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
+
+# The slot write at EBA0h switches page 3 away from the loader and the CPU
+# ends up running FFh bytes. Capture with slot 0 unexpanded and no RAM
+# cartridge so the loader uses the internal RAM in slot 3.
+capture hbf700p-noexp0-msxdos2

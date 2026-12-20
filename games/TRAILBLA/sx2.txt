@@ -1,0 +1,6 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# After restore the stack wraps around as the CPU repeatedly enters 0038h.
+# Capture with slot 0 unexpanded so the game starts with the correct memory
+# layout.
+capture sx2-noexp0

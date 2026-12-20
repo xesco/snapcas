@@ -7,3 +7,7 @@ url https://download.file-hunter.com/Games/MSX1/CAS/Bronx%20(1989)(Animagic)(es)
 # part is F1E1h to F26Fh, and the game's code holds addresses in it, F1F3h and
 # F207h, so the whole service goes into T0.
 service t0
+
+# The music player updates only the channel bits in the mixer byte at B7E1h.
+# Set bit 7 in the initial value so PSG port B stays an output.
+patch side1:92E6 00 > 80

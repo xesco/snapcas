@@ -2,3 +2,16 @@
 cas LADY-SAF.CAS
 sha1 88bbddc140addd49ff97d8c4a70f5f9e5495569a
 url https://download.file-hunter.com/Games/MSX1/CAS/Lady%20Safary%20(1988)(OMK%20Software)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The music routine at 40FDh starts with 3Fh and clears bits for the active
+# channels. Start with BFh so each write to PSG register 7 keeps port B as an
+# output and port A as an input.
+patch side1:33E3 1E 3F > 1E BF
+
+# The loader at 9010h looks for RAM in page 1. When it finds slot 1 it jumps
+# to 4042h, before anything has been copied there. Jump to the copy routine at
+# 9042h, as in the slot 3 path.
+patch side1:330F 42 40 > 42 90
+
+# Use the same copy routine when the loader finds RAM in slot 2.
+patch side1:3320 42 40 > 42 90

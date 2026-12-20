@@ -2,3 +2,14 @@
 cas CHOY-LEE.CAS
 sha1 b1148fc083561ad70f2500a0ee46e82fc241a3e5
 url https://download.file-hunter.com/Games/MSX1/CAS/Choy-Lee-Fut%20Kung-Fu%20Warrior%20(1990)(Positive)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The first effect writes FEh to PSG register 7 through 2441h. Use BEh to keep
+# port A as an input with the same tone.
+patch page0:23B7 26 07 2E FE > 26 07 2E BE
+
+# Keep port A as an input in the second effect, which also uses the noise
+# generator.
+patch page0:23CE 26 07 2E F6 > 26 07 2E B6
+
+# Mute both effects with BFh so port A stays an input when the sound stops.
+patch page0:242D 26 07 2E FF > 26 07 2E BF

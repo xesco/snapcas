@@ -8,3 +8,7 @@ cas SUPER25B.CAS
 sha1 1de8848f0d4de7aaa2b7969754512524017eaca3
 url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.25%20(Dicembre%201989)%20-%20cas_25.zip
 start LILIUS
+
+# The player sets the mixer copy at 8DE3h to 38h and then changes the noise
+# bits. Start with B8h so the writes at 8117h keep PSG port B as an output.
+patch side1:B708 3E 38 32 E3 8D > 3E B8 32 E3 8D

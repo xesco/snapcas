@@ -2,3 +2,7 @@
 cas SOLO.CAS
 sha1 2c70527216de2f977e1a18fa2879d4e03e29c279
 url https://download.file-hunter.com/Games/MSX1/CAS/Solo%20(1989)(Opera%20Soft)(es)%5Bgunstick%5D%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The music player starts the mixer at 38h and changes the channel bits at
+# 8E1Ah. Start at B8h to keep PSG port B as an output.
+patch side1:B857 3E 38 32 1A 8E > 3E B8 32 1A 8E

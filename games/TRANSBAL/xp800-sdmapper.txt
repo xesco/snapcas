@@ -1,0 +1,6 @@
+# Lines for the Gradiente Expert XP-800 with an SD Mapper v1.
+
+# The loader takes the SD Mapper in slot 1 before the internal RAM in slot 2.
+# The CPU runs FFh bytes on restore. Capture on the bare XP-800 so the loader
+# uses slot 2.
+capture xp800

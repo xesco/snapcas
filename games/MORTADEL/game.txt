@@ -2,3 +2,26 @@
 cas MORTADEL.CAS
 sha1 fd2b436646cddd2875e771b6557de82aecfd7b53
 url https://download.file-hunter.com/Games/MSX1/CAS/Mortadelo%20y%20Filemon%20(1988)(Dro%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The Spectrum border write at 5B15h selects another mapper segment in page 2
+# and the game loses its code. Replace OUT (FEh),A with LD A,A and LD D,D to
+# keep the loader's block checksum.
+patch side1:3421 D3 FE > 7F 52
+
+# At 5B9Ch the Spectrum keyboard test reads mapper port FEh. A clear bit 4
+# skips the controls menu. LD A,1Bh sets bit 4 and has the same exclusive OR
+# as IN A,(FEh), so the checksum still matches.
+patch side1:34A8 DB FE > 3E 1B
+
+# The delay loop at FF5Dh also writes to mapper port FEh. Use the same two
+# instructions so the game keeps its page 2 while it runs.
+patch side1:D87D D3 FE > 7F 52
+
+# When reading the joystick at 0DA4h, the game loads 07h and ORs it with C0h.
+# Write 87h to PSG register 7 instead of C7h to keep port A as input and port
+# B as output. This preserves the six mixer bits.
+patch side1:DB11 F6 C0 > F6 80
+
+# Changing bit 6 in the joystick routine changes the exclusive OR of the last
+# block by 40h. Update its check byte so the loader accepts it.
+patch side1:F1C5 2E > 6E

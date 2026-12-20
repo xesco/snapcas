@@ -4,3 +4,17 @@
 # MSX2, interrupts during sub-ROM calls hit main ROM instead, crashing at 2702h.
 # Make H.KEYI RET and guard H.TIMI with IN A,(0A8h) / RRCA / RET NC / JP 2702h.
 patch side1:4687 C3 01 27 00 00 C3 02 27 00 00 > C9 D0 C3 02 27 DB A8 0F 18 F7
+
+# With slot 0 expanded the loader writes 7Fh at F385h and switches page 3 away
+# from its own code. Capture with slot 0 unexpanded.
+capture sx2-noexp0
+
+# After copying the BIOS and selecting RAM in page 0, install the CALSLT fix
+# before the loader returns.
+patch page2:84A CD 24 00 > C3 D0 87
+
+# The sub-ROM and RAM share primary slot 3. Switching subslots inside the RAM
+# copy of CALSLT at 0217h removes the running code. Finish ENASLT and redirect
+# that copy to 87DFh. Call the real CALSLT from the main ROM, then restore
+# page 0 RAM.
+patch page2:7D0 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF > CD 24 00 3E C3 32 17 02 21 DF 87 22 18 02 C9 F5 3E FC D3 A8 F1 CD 1C 00 F5 3E FF D3 A8 F1 C9

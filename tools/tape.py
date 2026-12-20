@@ -172,20 +172,24 @@ def unread(blocks, seconds):
 
 def read_files(game, tapes_dir):
     """The bytes of the tape files of game, a gamefile.Game: side 1's and
-    side 2's, b"" without a side 2. A patch fits only the dumps that it was
-    made for, so with patch lines the tape files must match the game file's
-    sha1 lines."""
-    side2 = b""
-    with open(os.path.join(tapes_dir, game.tape), "rb") as f:
-        side1 = f.read()
-    if game.side2:
-        with open(os.path.join(tapes_dir, game.side2), "rb") as f:
-            side2 = f.read()
-    if game.patches:
-        dumps = [side1] + ([side2] if game.side2 else [])
-        if [hashlib.sha1(d).hexdigest() for d in dumps] != game.sha1:
-            raise TapeError(f"{game.folder}/game.txt: patch lines need sha1 lines that match the tape files")
-    return side1, side2
+    side 2's, b"" without a side 2. Check each declared SHA-1 against the
+    original bytes before applying patches or selecting a program. Patches
+    require a SHA-1 for every side."""
+    names = [game.tape] + ([game.side2] if game.side2 else [])
+    if game.patches and len(game.sha1) != len(names):
+        raise TapeError(f"{game.folder}/game.txt: patch lines need sha1 lines that match the tape files")
+    if len(game.sha1) > len(names):
+        raise TapeError(f"{game.folder}/game.txt: a second SHA-1 needs a side2 line")
+    sides = [b"", b""]
+    for i, name in enumerate(names):
+        path = os.path.join(tapes_dir, name)
+        with open(path, "rb") as f:
+            sides[i] = f.read()
+        if i < len(game.sha1):
+            got = hashlib.sha1(sides[i]).hexdigest()
+            if got != game.sha1[i]:
+                raise TapeError(f"{path} has the SHA-1 {got}, and the game file's is {game.sha1[i]}")
+    return sides[0], sides[1]
 
 
 def patch_sides(patch_lines, side1, side2):

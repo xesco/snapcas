@@ -2,3 +2,7 @@
 cas R-A-M.CAS
 sha1 e8505264d428cd4255835a422fc0b827e61f6994
 url https://download.file-hunter.com/Games/MSX1/CAS/R.A.M.%20(1990)(Topo%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# Set bit 7 in the first channel mask in RAM so the mixer keeps port B as
+# output. The other channels shift this mask left.
+patch page3:2291 16 09 3A 1C E4 > 16 89 3A 1C E4

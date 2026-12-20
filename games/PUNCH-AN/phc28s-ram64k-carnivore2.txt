@@ -1,0 +1,6 @@
+# Lines for the Sanyo PHC-28S with a 64 KB RAM cartridge and a Carnivore2.
+
+# With the Carnivore2 in slot 2, the loader's AAh selects a non-RAM
+# subslot in page 1. Capture without it so the slot patches select the
+# 64 KB cartridge for pages 0 to 2 and the internal RAM for page 3.
+capture phc28s-ram64k

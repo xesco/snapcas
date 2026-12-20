@@ -1,0 +1,6 @@
+# Lines for the Panasonic FS-A1 with a MegaFlashROM SCC+ SD.
+
+# ALEX1 picks internal RAM for page 1, but ALEX2 copies the other half to the
+# MegaFlashROM mapper in page 2. Capture without the cartridge so both halves
+# are in internal RAM when the game selects slot 3.
+capture fsa1

@@ -1,0 +1,5 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# The expanded slot 0 configuration leaves page 3 outside the saved RAM.
+# Capture with slot 0 unexpanded to keep page 3 in RAM.
+capture sx2-noexp0

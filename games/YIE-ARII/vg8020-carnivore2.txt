@@ -1,0 +1,5 @@
+# Lines for the Philips VG-8020 with a Carnivore2.
+
+# The game crashes after CasLink3 loads part 2 into the Carnivore2's RAM.
+# Capture without the cartridge so both parts run in the VG-8020's RAM.
+capture vg8020

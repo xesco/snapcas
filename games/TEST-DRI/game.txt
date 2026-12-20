@@ -2,3 +2,19 @@
 cas TEST-DRI.CAS
 sha1 0507e7598cef39661d2dcfa3ac209bfe12e65801
 url https://download.file-hunter.com/Games/MSX1/CAS/Test%20Drive%20II%20-%20The%20Duel%20(1989)(Dro%20Soft)%5BRUN%27CAS-%27%5D.zip
+
+# Keep port A as an input when the joystick reader selects the PSG port
+# directions.
+patch page0:577 F6 C0 > F6 80
+
+# When the engine is idle the sound routine writes FFh to register 7 on every
+# tick. Use BFh to keep port A as an input while muting the channels.
+patch page2:1B45 1E FF 16 07 > 1E BF 16 07
+
+# When the engine starts, send B8h instead of F8h to keep port A as an input
+# with the same tone channels enabled.
+patch page2:1B51 1E F8 16 07 > 1E B8 16 07
+
+# The second engine effect selected at 8EB2h also sets both direction bits.
+# Use 80h to keep the same channel settings.
+patch page2:1C03 1E C0 16 07 > 1E 80 16 07

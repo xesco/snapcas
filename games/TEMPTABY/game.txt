@@ -2,3 +2,7 @@
 cas TEMPTABY.CAS
 sha1 d42d0dd83490df8942b720873af9434c0c08fefc
 url https://download.file-hunter.com/Games/MSX1/CAS/Temptations%20-%20Toposoft%20(1988)(Alternative%20version%20by%20Xesco).zip
+
+# Set bit 7 in the first channel mask in RAM so the mixer keeps port B as
+# output. The other channels shift this mask left.
+patch page3:13A6 16 09 3A 31 D5 > 16 89 3A 31 D5

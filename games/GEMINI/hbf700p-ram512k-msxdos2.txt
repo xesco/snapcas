@@ -1,8 +1,5 @@
-# Lines for hbf700p-ram512k-msxdos2, the Sony HB-F700P (MSX2, 256 KB) with a 512 KB
-# RAM cartridge, under MSX-DOS 2.
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
 
-# The capture runs on hbf700p-msxdos2, the Sony HB-F700P with an MSX-DOS 2
-# cartridge. On hbf700p-ram512k-msxdos2 itself the game fails: point 1: fail: the
-# restorer stopped: GEMINI.SNP: service t0 needs page 0 o utside DOS's mapper. `make
-# games` wrote this line.
-capture hbf700p-msxdos2
+# With slot 0 expanded, the loader stops at byte 697 before it has loaded the
+# game. Capture with slot 0 unexpanded so it reaches the prompt for side 2.
+capture hbf700p-noexp0-msxdos2

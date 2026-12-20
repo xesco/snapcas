@@ -2,3 +2,26 @@
 cas 007-LICE.CAS
 sha1 f6b7be4407690989681eeb99492a732c6b8b2fc5
 url https://download.file-hunter.com/Games/MSX1/CAS/007%20-%20Licence%20to%20Kill%20(1989)(Domark)%5BRUN%27CAS-%27%5D.zip
+
+# The tune starts with 38h in the mixer byte at F1D3h. Set bit 7 so the player
+# keeps port B as an output when it changes the tone and noise bits.
+patch page3:31D3 38 > B8
+
+# Keep port B as an output when the player mutes the channels and resets its
+# mixer byte.
+patch page3:2DBB 3E 3F 32 D3 F1 > 3E BF 32 D3 F1
+
+# The reset loop wrote zero to registers 10 through 1, including the port
+# directions in register 7. Clear registers 10, 9 and 8 here in the unused
+# Spectrum code, then jump to 0BF6h for register 7. The initial INC DE
+# balances the timing before DE is loaded.
+patch page3:2E8F C3 F6 0B 97 06 FF ED 51 06 BF ED 79 15 F2 93 EE 11 3F 07 06 FF ED 51 06 BF > 13 11 00 0A CD EF 0B 15 7A D3 A0 7B D3 A1 15 7A D3 A0 7B D3 A1 15 C3 F6 0B
+
+# Write 80h for register 7, clear registers 6 through 1, then send BFh through
+# the writer at 0BEFh. The mixer gets the same six bits at both writes and the
+# reset takes the same number of cycles.
+patch page0:BF6 11 00 0A 7A D3 A0 7B D3 A1 15 20 F7 11 3F 07 7A D3 A0 7B D3 A1 C9 > 7A D3 A0 3E 80 D3 A1 15 7A D3 A0 7B D3 A1 15 20 F7 11 BF 07 18 E3
+
+# Keep the same port directions when the separate silence routine writes
+# register 7.
+patch page0:C10 3E 3F D3 A1 > 3E BF D3 A1

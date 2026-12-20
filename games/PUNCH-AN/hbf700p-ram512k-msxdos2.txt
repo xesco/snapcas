@@ -1,0 +1,7 @@
+# Lines for the Sony HB-F700P with 512 KB of RAM and MSX-DOS 2.
+
+# The loader selects slot 2 in page 1 while copying the game. With both
+# cartridges fitted that page holds the MSX-DOS 2 ROM. Capturing without
+# the RAM cartridge moves the ROM to slot 1 and lets the slot patches
+# select the internal RAM in slot 3 for the whole copy.
+capture hbf700p-msxdos2

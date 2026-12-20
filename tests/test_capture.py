@@ -68,6 +68,96 @@ def read_log(snap):
         return f.read()
 
 
+class EndOfTape(unittest.TestCase):
+    """Tiny BLOAD programs exercise the physical end of the last side."""
+
+    def restore(self, name, data, side2=None, settings=""):
+        folder = os.path.join(WORK, "games", "end-" + name)
+        support.game_folder(folder, "cas GAME.CAS\n" + ("side2 NEXT.CAS\n" if side2 else "") + settings)
+        for file, contents in (("GAME.CAS", data), ("NEXT.CAS", side2)):
+            if contents is not None:
+                with open(os.path.join(folder, file), "wb") as f:
+                    f.write(contents)
+        return support.restore(folder, PHC28S, folder)
+
+    def assert_stalled(self, restored, call, side, position):
+        self.assertEqual((restored.step, restored.status), ("capture.py", 2), restored)
+        message = f"waiting in {call} at the end of tape side {side}, position {position}, PC"
+        self.assertIn(message, restored.error)
+        self.assertIn(message, read_log(restored.snap))
+        self.assertFalse(os.path.exists(restored.snapshot.path("state.txt")))
+
+    def test_missing_data_does_not_count_as_a_byte_read(self):
+        header = support.cas_file(b"\xD0" * 10 + b"TEST  ")
+        short = support.binary_tape("TEST  ", b"\x18\xFE" + bytes(60), 0xC000)[:-32]
+        for name, data in (("header", header), ("short", short)):
+            with self.subTest(name=name):
+                self.assert_stalled(self.restore(name, data), "TAPIN", 1, len(data))
+
+    def test_search_for_another_header_at_eof_fails(self):
+        data = support.binary_tape("TEST  ", bytes.fromhex("CD E1 00 18 FE"), 0xC000)
+        self.assert_stalled(self.restore("search", data), "TAPION", 1, len(data))
+
+    def test_one_final_byte_arrives_on_either_side(self):
+        # TAPION, TAPIN, store A at D000h, TAPIOF, loop.
+        code = bytes.fromhex("CD E1 00 CD E4 00 32 00 D0 CD E7 00 18 FE")
+        for side in (1, 2):
+            with self.subTest(side=side):
+                data = support.binary_tape("TEST  ", code, 0xC000)
+                block = support.cas_file(b"\x5A")
+                if side == 1:
+                    data = support.binary_tape("TEST  ", code, 0xC000, b"\x5A")
+                result = self.restore(f"byte{side}", data, block if side == 2 else None)
+                support.assert_passes(self, result)
+                self.assertEqual(result.snapshot.num("tapeside"), side)
+                end = len(data) if side == 1 else tape.side2_start(len(data)) + len(block)
+                self.assertEqual(result.snapshot.num("tapepos"), end)
+                self.assertEqual(result.snapshot.selected_ram(3).data[0x1000], 0x5A)
+
+    def test_tapin_during_a_side_change_leaves_the_first_byte_for_the_service(self):
+        # Read side 1's last byte. Call TAPIN again without TAPION, so
+        # the side changes during the call. Save both results at D000h.
+        code = bytes.fromhex("CD E1 00 CD E4 00 32 00 D0 CD E4 00 32 01 D0 CD E7 00 18 FE")
+        data = support.binary_tape("TEST  ", code, 0xC000, b"\x33")
+        result = self.restore("leader", data, support.cas_file(b"\x5A"))
+        support.assert_passes(self, result)
+        self.assertEqual(result.snapshot.selected_ram(3).data[0x1000:0x1002], b"\x33\xFF")
+        self.assertEqual(result.snapshot.num("service"), 1)
+        self.assertEqual(result.snapshot.num("tapeside"), 2)
+        self.assertEqual(result.snapshot.num("tapepos"), tape.side2_start(len(data)) + 8)
+
+    def test_the_last_side_can_also_be_short(self):
+        # Request two bytes from a one-byte block with no service to rewind it.
+        code = bytes.fromhex("CD E1 00 CD E4 00 CD E4 00 18 FE")
+        data = support.binary_tape("TEST  ", code, 0xC000)
+        block = support.cas_file(b"\x5A")
+        result = self.restore("short2", data, block, "service no\n")
+        self.assert_stalled(result, "TAPIN", 2, tape.side2_start(len(data)) + len(block))
+
+    def test_motor_on_outside_the_bios_reader_passes_even_with_interrupts_off(self):
+        # Start the motor at EOF and loop in RAM with a tape address on the stack.
+        code = bytes.fromhex("F3 3E 08 D3 AB 21 38 1B E5 18 FE")
+        result = self.restore("motor", support.binary_tape("TEST  ", code, 0xC000))
+        support.assert_passes(self, result)
+        self.assertFalse(result.snapshot.num("ppic") & 0x10)
+        self.assertEqual(result.snapshot.num("pc"), 0xC009)
+
+    def test_a_timed_snapshot_in_the_reader_fails_point_3(self):
+        data = support.cas_file(b"\xD0" * 10 + b"TEST  ")
+        result = self.restore("timed", data, settings="snapshot at 10\n")
+        support.assert_fails(self, result, 3, "the BIOS is waiting for tape data")
+        self.assertEqual(result.snapshot.num("tapepos"), len(data))
+
+    def test_a_new_read_after_restore_is_reported_without_failing(self):
+        # Wait 200 interrupts before asking for a tape, as a game may
+        # do when it asks the player to restore a saved position.
+        code = bytes.fromhex("FB 06 C8 76 10 FD CD E1 00 18 FE")
+        result = self.restore("save", support.binary_tape("TEST  ", code, 0xC000))
+        support.assert_passes(self, result)
+        self.assertTrue(result.snapshot.num("ppic") & 0x10)
+        self.assertIn("waiting for tape data after restore", result.report)
+
+
 class SingleLoads(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -195,6 +285,16 @@ set ::st(pos) 100; on_tapin
 result tapin_at_a_header $::st(pos)
 set ::st(pos) 400; on_tapin
 result tapin_at_a_header_of_side_2 "$::st(pos) $::st(tapin)"
+
+# A failed TAPIN returns with carry set. It ends the call without
+# consuming a byte or skipping the header at the current position.
+set af [reg AF]
+reg AF 1
+set ::st(pos) 400
+read_started TAPIN
+read_ended
+result failed_tapin "$::st(pos) $::st(tapin) [info exists ::st(reading)]"
+reg AF $af
 
 # The slot watches leave out the capture's own writes of the snap phase.
 set ::hooks(slot_write) {}
@@ -557,6 +657,9 @@ class Procedures(unittest.TestCase):
         self.assertEqual(self.results["tapin_in_a_block"], "51")
         self.assertEqual(self.results["tapin_at_a_header"], "109")
         self.assertEqual(self.results["tapin_at_a_header_of_side_2"], "409 3")
+
+    def test_tapin_returning_carry_preserves_the_tape_position(self):
+        self.assertEqual(self.results["failed_tapin"], "400 3 0")
 
     def test_the_slot_watches_leave_out_the_snapshots_own_writes(self):
         self.assertEqual(self.results["snap_phase"], "0 0 0")

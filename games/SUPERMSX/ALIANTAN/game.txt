@@ -6,6 +6,23 @@
 # The load starts at the BASIC loader ALIAN, as when the tape runs on after
 # Testarossa.
 cas SUPER-22.CAS
-sha1 21afbc99cd5798845b536d2c25e0efe6917832a5
-url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.22%20(giugno%201989)%20-%20cas_22.zip
+
+# The compilation ends after ALIAN1. Continue with ALIAN2 and ALIAN3
+# from Andrea Bendoni's dump of the same game in the same archive.
+side2 ALIANTAN.CAS
+
+# Check each dump before applying its patches.
+sha1 21afbc99cd5798845b536d2c25e0efe6917832a5 69924241c3935a505087816a4deb9412edd67033
+
+# The two sides are separate members of the Super MSX n.22 zip.
+url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.22%20(giugno%201989)%20-%20cas_22.zip https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.22%20(giugno%201989)%20-%20cas_22.zip
+
+# Start with the compilation's BASIC loader.
 start ALIAN
+
+# Break the ten D0h bytes marking the second dump's ALIAN1 as a binary.
+# BASIC's BLOAD then skips that copy, preserving the compilation's page 0.
+patch side2:358 D0 > EA
+
+# ALIAN3 starts the game with both sides fully loaded.
+service no

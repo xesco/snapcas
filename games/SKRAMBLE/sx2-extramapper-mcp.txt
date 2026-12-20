@@ -21,18 +21,6 @@ patch side1:52A 3A 01 C3 D3 A8 > 3E 50 32 FF FF
 patch side1:532 3A 01 C3 D3 A8 > 3E 50 32 FF FF
 patch side1:540 3A 02 C3 D3 A8 > 3E 55 32 FF FF
 
-# The routine at 0D9Ch counts with INC (HL) after LD HL,(0127h), where it means
-# LD HL,0127h: the two bytes at 0127h hold FFh, so the counter is the byte at
-# FFFFh. Here FFFFh is slot 0's subslot register, and the routine's
-# LD (HL),0FEh deselects the RAM. The patch makes the instruction LD HL,0127h,
-# so the counter is the byte at 0127h, as on sx2.
-patch side1:1360 2A 27 01 > 21 27 01
-
-# The loader keeps the exclusive OR of each block's 1024 bytes and compares it
-# with the byte after the block. The patch gives that byte the value for the
-# changed block, 6Dh XOR 0Bh.
-patch side1:16C2 6D > 66
-
 # The game runs on the BIOS's interrupt routine, with the BIOS in page 0, but
 # the snapshot keeps its RAM page 0, so the image's T0 makes no call of SX2RES,
 # and H.KEYI holds RET. The image's wrapper calls SX2RES through the tape

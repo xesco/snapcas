@@ -1,28 +1,27 @@
-# Lines for sx2-extramapper-mcp, the SX-2 (MSX2+, 6144 KB) with its Extra-Mapper on
-# and SX2RES running.
+# Lines for the SX-2 with its Extra-Mapper on and SX2RES running.
 
-# The game runs without interrupts, so nothing calls SX2RES. The image's code
-# for the call, its call routine res3 and its wrapper at FD56h, which calls res3
-# and jumps to a RET at FCDCh, goes to FD29h, in SLTWRK's zeros of the empty
-# slots 1 and 2.
-rescode FD29
-rescall FCDC
+# With the second side present the tape service supplies the resident call.
+# Keep its wrapper beyond the service, in the padding of the fight.
+rescode FA80
 
-# Two entries at FCC9h, in SLTATR's zeros, count their calls in the byte after
-# them and call the wrapper at every 256th of the first and every 64th of the
-# second, then do the instructions that their calls replace and return.
-patch page3:3CC9 00 00 00 00 00 00 00 00 00 00 > F5 3A F1 FC C6 01 32 F1 FC 30
-patch page3:3CD3 00 00 00 00 00 00 00 00 00 00 > 03 CD 56 FD F1 DB AA E6 F0 C9
-patch page3:3CDD 00 00 00 00 00 00 00 00 00 00 > F5 3A F1 FC C6 04 32 F1 FC 30
-patch page3:3CE7 00 00 00 00 00 00 00 00 00 00 > 03 CD 56 FD F1 06 64 10 FE C9
+# Return through the RET at the end of the first keyboard routine.
+rescall FAAB
 
-# The title waits for a key in a loop from 5F70h that reads the keyboard's
-# rows, about 5000 times a second. It calls the first entry in place of
-# IN A,(0AAh) / AND 0F0h, about 20 times a second.
-patch page1:1F7F DB AA E6 F0 > CD C9 FC 00
+# Count keyboard scans at FAC0h so the title calls SX2RES every 256 scans.
+patch page3:3A98 00 00 00 00 00 00 00 00 00 00 > F5 3A C0 FA C6 01 32 C0 FA 30
 
-# The menu waits for 1 to 4 in a loop from 5C3Dh that starts with a delay,
-# LD B,64h / DJNZ $, about 2300 times a second. It calls the second entry in
-# place of the delay, about 35 times a second. The fights load from the other
-# tapes.
-patch page1:1C3D 06 64 10 FE > CD DD FC 00
+# Call the wrapper on overflow and repeat the original keyboard port
+# instructions.
+patch page3:3AA2 00 00 00 00 00 00 00 00 00 00 > 03 CD 80 FA F1 DB AA E6 F0 C9
+
+# The menu scans more slowly, so count by four for a call every 64 scans.
+patch page3:3AAC 00 00 00 00 00 00 00 00 00 00 > F5 3A C0 FA C6 04 32 C0 FA 30
+
+# Call the same wrapper and run the original menu delay.
+patch page3:3AB6 00 00 00 00 00 00 00 00 00 00 > 03 CD 80 FA F1 06 64 10 FE C9
+
+# Run the title keyboard check through the first routine.
+patch page1:1F7F DB AA E6 F0 > CD 98 FA 00
+
+# Run the menu delay through the second routine.
+patch page1:1C3D 06 64 10 FE > CD AC FA 00

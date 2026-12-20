@@ -2,3 +2,8 @@
 cas LEGEND.CAS
 sha1 cef1b108e98b80d7bef34d1abe7c9800ed0f7f3f
 url https://download.file-hunter.com/Games/MSX1/CAS/Legend%20of%20White%20and%20Black%20-%20Ringo%20Tensei%20Hen%20-%20Tape%201%20Side%20A%20(1986)(Soft%20Studio%20WING).zip
+
+# Line 30 calls USR at D8B5h before line 40 loads the code there. Running the
+# bytes left in RAM can reset the machine. Turn X=USR(T) into X= (T) so BLOAD
+# ,R makes the first call.
+patch side1:4E DD > 20

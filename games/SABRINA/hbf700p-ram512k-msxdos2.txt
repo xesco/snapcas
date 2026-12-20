@@ -1,0 +1,6 @@
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
+
+# With slot 0 expanded, the load stops after 23,975 bytes and the restored
+# game crashes. Capture with slot 0 unexpanded so the loader reaches the next
+# pause at 42,447 bytes.
+capture hbf700p-noexp0-ram512k-msxdos2

@@ -3,3 +3,20 @@ cas ALIEN-SY.CAS
 side2 ALIENES.CAS
 sha1 8c2e67520b00316c5ef2aaf1d18e1d396588c2f4 cd8f7d199b9d82487b332f3cf04f01e1f889b43d
 url https://download.file-hunter.com/Games/MSX1/CAS/Alien%20Syndrome%20(1988)(Dro%20Soft)(es)(Side%20A)%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Alien%20Syndrome%20(1988)(Dro%20Soft)(es)(Side%20B)%5BRUN%27CAS-%27%5D.zip
+
+# The joystick read at 13FDh starts with 07h and sets both direction bits in
+# PSG register 7. Write 87h at 1409h so port A remains an input. Keep port B
+# as an output and leave the mixer bits unchanged.
+patch page0:1401 F6 C0 > F6 80
+
+# At 9F16h the game builds a 256-word text table at FE00h-FFFFh. Writing FFFFh
+# switches subslots on expanded RAM. Move the table down two bytes to
+# FDFEh-FFFDh. Each block leaves FDFEh and FDFFh free.
+patch side1:81D7 21 00 FE > 21 FE FD
+
+# At B739h read the double-width character from FDFEh plus twice its index.
+# Load HL with 7F00h plus the index, decrement HL and double it.
+patch side1:99FA 87 6F CE FE 95 67 > 6F 26 7F 2B 29 00
+
+# Update the block XOR for the two changes to the text table.
+patch side1:E0D9 18 > FB

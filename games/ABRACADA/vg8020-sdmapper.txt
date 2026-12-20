@@ -1,0 +1,5 @@
+# Lines for the Philips VG-8020 with an SD Mapper v1.
+
+# The restored CPU runs FFh bytes and repeatedly jumps to 0038h. Capture
+# without the SD Mapper so the game starts with the correct memory layout.
+capture vg8020

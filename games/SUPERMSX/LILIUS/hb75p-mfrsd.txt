@@ -1,0 +1,7 @@
+# Lines for the Sony HB-75P with a MegaFlashROM SCC+ SD.
+
+# The loader selects an empty slot at F380h and F385h. The title freezes and
+# the player at 8117h sends FFh to PSG register 7 instead of the mixer value.
+# Capture without the MegaFlashROM to keep the game in the HB-75P's internal
+# RAM.
+capture hb75p

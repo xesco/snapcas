@@ -2,3 +2,7 @@
 cas UNDERGRO.CAS
 sha1 91fe6c800bed80b9aa94e50b802e42883fbcaf99
 url https://download.file-hunter.com/Games/MSX1/CAS/Underground%20(1988)(System%204)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The sound initializer writes 38h to register 7. Use B8h to keep port B set
+# to output while playing the same channels.
+patch page3:E2 1E 38 3E 07 CD 8A C2 > 1E B8 3E 07 CD 8A C2

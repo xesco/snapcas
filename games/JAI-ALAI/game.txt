@@ -2,3 +2,8 @@
 cas JAI-ALAI.CAS
 sha1 7389a2d9a36029df026383c969d2b1662a093f2c
 url https://download.file-hunter.com/Games/MSX1/CAS/Jai%20Alai%20(Opera%20Soft%2C%201991).zip
+
+# The player writes the mixer byte at CE87h even before the music starts. Set
+# bit 7 on output. Test the next byte's noise flag with ADD A,A and RET NC,
+# then rotate back with bit 7 clear.
+patch side1:EAB2 3A 87 CE 4F 3E 07 CD 7B BB 3A 86 CE CB 7F C8 CB BF > 3A 87 CE F6 80 4F 3E 07 CD 7B BB 3A 86 CE 87 D0 0F

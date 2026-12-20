@@ -9,3 +9,7 @@ cas SUPER-27.CAS
 sha1 0dfacc50927cc042385de204ea208888d2b35dd8
 url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.27%20(febbraio%201990)%20-%20cas_27.zip
 start ADVENT
+
+# The sound table sets PSG register 7 to 38h at D9EBh. Use B8h so port B stays
+# an output while the same tone channels play.
+patch side1:37671 07 38 0B 00 > 07 B8 0B 00

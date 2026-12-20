@@ -2,3 +2,8 @@
 cas NAVY-MOA.CAS
 sha1 4b5c1ae8a19573579fd21122ceda7fc19e348598
 url https://download.file-hunter.com/Games/MSX1/CAS/Navy%20Moves%20(1988)(Dinamic%20Software)(es)(Side%20A)%5BRUN%27CAS-%27%5D.zip
+
+# The sound effect at EEA4h sends 1Bh to register 7, making PSG port B an
+# input. Use 9Bh to preserve the same sound and keep register 15 in control of
+# the joystick port.
+patch page3:2EAA 07 1B > 07 9B

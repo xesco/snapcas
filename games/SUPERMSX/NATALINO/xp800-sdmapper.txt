@@ -1,0 +1,6 @@
+# Lines for the Gradiente Expert XP-800 with an SD Mapper v1.
+
+# With the SD Mapper installed, the game selects slot 2 for pages 1 and 2 but
+# leaves page 3 in the mapper. The CPU runs FFh bytes on restore. Capture on
+# the bare XP-800 to keep all three pages in internal RAM.
+capture xp800

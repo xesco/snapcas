@@ -52,7 +52,6 @@ proc tick {secs} {
     if {$::run(elapsed) > 3600} { fail "the load ran for more than 3600 seconds" }
 }
 
-proc motor_on {} { expr {([debug read ioports 0xAA] & 0x10) == 0} }
 proc at_end {} {
     expr {[cassetteplayer getpos] >= [cassetteplayer getlength] - 0.01}
 }
@@ -189,10 +188,37 @@ proc next_header {} {
         if {$h >= $::st(pos)} { set ::st(pos) [expr {$h + 8}]; return }
     }
 }
+# A BIOS read may never return at the end of a tape. Track the pending call
+# across rewinds, and count a byte only when TAPIN returns with carry clear.
+# Breakpoints survive loadstate. Reuse one per caller, checking both the
+# return address and SP against the call in the current run.
+proc read_started {call} {
+    set sp [reg SP]
+    set pc [word_at $sp]
+    set ::st(reading) $call
+    set ::st(read_side) $::st(side2in)
+    set ::st(return_pc) $pc
+    set ::st(return_sp) [expr {($sp + 2) & 0xFFFF}]
+    if {![info exists ::run(read_bp,$pc)]} {
+        set ::run(read_bp,$pc) [debug set_bp $pc {
+            [info exists ::st(reading)] && [reg PC] == $::st(return_pc) && [reg SP] == $::st(return_sp)
+        } {safe read_ended}]
+    }
+}
+proc read_ended {} {
+    set call $::st(reading)
+    unset ::st(reading)
+    if {$call ne "TAPIN" || ([reg AF] & 1)} return
+    # A TAPIN spanning turn_over returns FFh from the leader. The next
+    # call reads side 2's first data byte (src/tape.inc, tapin).
+    if {$::st(read_side) == $::st(side2in)} { on_tapin }
+}
+
 # Each TAPION call's entry is saved as a moment, for the snapshot when it would
 # otherwise come inside the BIOS's tape routines (step 6).
 proc on_tapion {} {
     if {!$::S(nosvc)} { moment_save tapion }
+    read_started TAPION
     incr ::st(tapion)
     # A TAPION call at side 1's end, with a side 2: the player turns the tape
     # over, so side 2 goes in, at its start, and TAPION finds its first header.
@@ -339,7 +365,7 @@ proc step4 {} {
     # TAPION and TAPIN: the addresses that the jump table entries 00E1h and
     # 00E4h jump to.
     debug set_bp [word_at 0xE2] {[rom0]} {safe on_tapion}
-    debug set_bp [word_at 0xE5] {[rom0]} {safe on_tapin}
+    debug set_bp [word_at 0xE5] {[rom0]} {safe {read_started TAPIN}}
     # The BIOS's reset routine, where 0000h's DI / JP jumps: a loader that has
     # crashed or rebooted the machine can also jump there itself.
     debug set_bp [word_at 2] {[rom0]} {safe on_reset}
@@ -543,6 +569,14 @@ proc fallback2 {tries} {
         [debug read memory [expr {($pc - 1) & 0xFFFF}]] == 0x76} {
         fail "the CPU is halted with no interrupt, at [format %04X $pc]"
     }
+    # An automatic wait at physical EOF can end with the motor still on.
+    # A pending read has no way to finish after restore without another
+    # side or the service's rewind to TAPION below.
+    if {!$::st(service) && $::S(snapat) eq "" && [info exists ::st(reading)] &&
+        ($::S(side2tape) eq "" || $::st(side2in)) && [motor_on] && [at_end] && [in_tape_code $pc]} {
+        set side [expr {$::st(side2in) ? 2 : 1}]
+        fail "the BIOS is waiting in $::st(reading) at the end of tape side $side, position $::st(pos), PC [hex 4 $pc]"
+    }
     if {$::st(service) && [in_tape_code $pc]} {
         # T0 replaces that code, so the snapshot goes back to the last TAPION
         # call's entry, where the call has not run: at its jump table entry,
@@ -574,16 +608,7 @@ proc fallback2 {tries} {
 # 0's ROM that it calls, such as BREAKX, when one of the 8 words on top of the
 # stack is an address there.
 proc in_tape_code {pc} {
-    if {![rom0]} { return 0 }
-    if {$pc >= 0x19DD && $pc <= 0x1B44} { return 1 }
-    if {$pc >= 0x4000} { return 0 }
-    set sp [reg SP]
-    for {set n 0} {$n < 8} {incr n} {
-        set a [expr {($sp + 2 * $n) & 0xFFFF}]
-        set w [word_at $a]
-        if {$w >= 0x19DD && $w <= 0x1B44} { return 1 }
-    }
-    return 0
+    expr {[rom0] && [in_bios_tape $pc 0x19DD 8]}
 }
 
 # Reads the machine, writes the snapshot's files and the log, and ends the

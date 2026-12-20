@@ -3,3 +3,43 @@ cas SWIVA.CAS
 side2 SWIVB.CAS
 sha1 5c6759b545d619c5fd600d1948504da40297b059 f4f97825cbf99652731199b8fcb8506538e691fc
 url https://download.file-hunter.com/Games/MSX1/CAS/SWIV%20(1991)(Dro%20Soft)(Side%20A)%5Bneeds%20128k%5D%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/SWIV%20(1991)(Dro%20Soft)(Side%20B)%5Bneeds%20128k%5D%5BRUN%27CAS-%27%5D.zip
+
+# Side B needs the extra banks in a memory mapper. On machines with only 64 KB
+# internally, capture with the mapper cartridge installed. Put the tape
+# service in the free BIOS work area in segment 0.
+service at F9E1
+
+# The game loads side B into segment 6, hiding the service. Keep the stack in
+# page 2 and replace the temporary stub at FC9Ah with one at 7AD6h. Select
+# segment 0 before calling the tape service, then jump to 7B52h.
+patch page1:3ACE 21 A6 FC 06 0C 2B 56 2B 5E D5 10 F9 7C 60 68 39 31 A4 > D9 3E E1 32 DB 7A 18 27 D9 AF D3 FF CD E1 F9 F5 18 72
+
+# Read the leader through the new stub.
+patch page1:3AFD CD 9A FC > CD D6 7A
+
+# Select TAPIN in the stub and read the block type.
+patch page1:3B04 32 9E FC CD 9A FC > 32 DB 7A CD D6 7A
+
+# Store every byte directly. The old loader set aside FC8Eh to FCA5h on the
+# stack for its temporary stub. Those 24 bytes now hold level data.
+patch page1:3B19 21 72 03 > C3 2B 7B
+
+# Read the data and checksum through the same stub.
+patch page1:3B30 CD 9A FC > CD D6 7A
+
+# Stop the tape motor through the stub. The stack stayed in page 2, so skip
+# the old stack and hook restoration.
+patch page1:3B48 32 9E FC AF CD 9A FC D9 E1 F9 > 32 DB 7A AF CD D6 7A D9 18 0C
+
+# In the space freed above, finish the stub by selecting the data segment
+# recorded at 68DFh. Restore the byte and flags from the tape call.
+patch page1:3B52 21 8E FC 06 0C D1 73 23 > 3A DF 68 D3 FF F1 D9 C9
+
+# Use the zero-filled area at F96Bh as the table for sound reset. Registers 12
+# through 0 take zero except register 7, which takes 80h to keep port A as
+# input and port B as output.
+patch page3:396B 00 00 00 00 00 00 00 00 00 00 00 00 00 > 00 00 00 00 00 80 00 00 00 00 00 00 00
+
+# Clear the same 37 bytes of player state from F66Ch, then write the thirteen
+# registers from the table in descending order.
+patch page3:369D AF 21 6C F6 11 6D F6 01 24 00 77 ED B0 08 3E 0C D3 A0 08 D3 A1 08 3D F2 AD F6 C9 > AF 21 6C F6 06 25 77 2C 10 FC 21 6B F9 01 A1 0D 78 3D D3 A0 ED A3 20 F8 C9 00 00

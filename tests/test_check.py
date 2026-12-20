@@ -1,5 +1,5 @@
-"""The check on games (docs/internals/restorer-and-check.md, Check): point 3, which fails a reboot
-of the machine after the restore or a crash into RST 38h, point 4, which fails a game that stops at a
+"""The check on games (docs/internals/restorer-and-check.md, Check): point 3, which fails a reboot,
+a crash into RST 38h or a stalled tape read, point 4, which fails a game that stops at a
 BASIC error, what check.tcl leaves in the report when one of its own
 callbacks fails, and point 1's limit for the restore. check.py's reading of a report is in tests/test_gate.py, and
 point 2's guard in tests/test_service.py. Emulator tier."""
@@ -16,8 +16,8 @@ WORK = support.work("check")
 PHC28S = support.PHC28S
 
 # The game files that Reboots checks, as name: the shipped game file's folder
-# below games/, the machine, and whether the copy leaves out the machine's game
-# file.
+# below games/, the machine, whether to omit the machine file and, optionally,
+# whether to omit the shared patches.
 GAMES = {
     # Reboots to the boot screen on the PHC-28S without its machine's game file,
     # whose capture without the Carnivore2 fixes it.
@@ -25,8 +25,10 @@ GAMES = {
     # Reboots into DOS on the VG-8020, whose AUTOEXEC.BAT runs SNAPCAS.COM again,
     # without its machine's game file, whose capture without the Carnivore2 fixes it.
     "s16-konami-vg": ("KONAMI", "vg8020-carnivore2", True),
-    # Resets the VG-8020 on purpose after the restore, and starts its ROM copy.
-    "s16-japan": ("SUPERMSX/JAPAN", "vg8020-carnivore2", False),
+    # The original capture resets the VG-8020 and starts its ROM copy. The
+    # shipped override avoids the reset and makes page 2 available for the
+    # sound patches. Omit both to exercise the reset check.
+    "s16-japan": ("SUPERMSX/JAPAN", "vg8020-carnivore2", True, True),
     # Passes the tail's jump address again with its own code.
     "s16-enchante": ("ENCHANTE", "phc28s-ram64k-carnivore2", False),
     # Keeps BASIC's banner on its restored screen.
@@ -39,9 +41,9 @@ GAMES = {
     # Resets the VG-8020 on purpose after the restore, and one savestate catches
     # the boot screen before the game starts.
     "s16-raider": ("SUPERMSX/RAIDER18", "vg8020-carnivore2", False),
-    # Its loader leaves page 2 in the VG-8020's empty slot 2, and the restored
-    # game runs FFh bytes there, RST 38h, as at its capture.
-    "s16-miner": ("SUPERMSX/MINER", "vg8020-carnivore2", False),
+    # Without the machine's capture override, the loader leaves page 2 in
+    # empty slot 2 and the CPU runs FFh bytes there (RST 38h).
+    "s16-miner": ("SUPERMSX/MINER", "vg8020-carnivore2", True),
 }
 
 
@@ -172,6 +174,35 @@ class Script(unittest.TestCase):
         # bytes take about 125 seconds from the HB-F700P's floppy drive.
         self.assertEqual([check.restore_seconds(size) for size in (0, 16384, 184320, 364544, 700000)],
                          [120, 120, 120, 208, 371])
+
+    def test_a_wait_in_a_bios_helper_needs_six_samples_without_progress(self):
+        # A helper with a direct return to the reader. A deeper stack
+        # word may match by coincidence, as can an address in another ROM.
+        report = self.report("""
+proc motor_on {} { return 1 }
+proc page0_selects {slot sub} { return $::main_rom }
+proc reg {name} { return $::regs($name) }
+proc word_at {address} { return $::words([hex 4 $address]) }
+array set ::regs {PC 0x0475 SP 0xD000 IFF 0}
+set ::words(D002) 0x1ADE
+set ::n 6
+foreach test {clock service rom stack interrupts stuck} {
+    set ::tape_wait {}
+    set ::C(service) [expr {$test eq "service"}]
+    set ::main_rom [expr {$test ne "rom"}]
+    for {set i 0} {$i < $::n} {incr i} {
+        set ::words(FC9E) [expr {$test eq "clock" ? $i : 0}]
+        set ::words(D000) [expr {$test eq "stack" && !$i ? 0x4000 : 0x1ADE}]
+        set ::regs(IFF) [expr {$test eq "interrupts" && !$i}]
+        lappend ::tape_wait [tape_wait_jiffy [reg PC]]
+    }
+    set ::tape_at_restore [tape_wait_jiffy 0x1A7B]
+    write_point3
+}
+stop
+""")
+        self.assertEqual(report.splitlines()[:6], ["point 3: pass"] * 5 + ["point 3: fail"])
+        self.assertIn("the BIOS is waiting for tape data at all 6 samples", report)
 
     def test_first_difference_and_tape_read_guards(self):
         report = self.report("""

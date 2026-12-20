@@ -1,0 +1,6 @@
+# Lines for the Philips VG-8020 with a Carnivore2.
+
+# The mixer byte at CFF0h starts at FFh on this configuration. Clear bit 6 to
+# keep joystick port A as input. The music player changes only the channel
+# bits.
+patch page3:FF0 FF > BF

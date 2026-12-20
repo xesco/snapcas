@@ -2,3 +2,23 @@
 cas SCRABBLE.CAS
 sha1 00fe335a68a1f0a1465bb0d195dfacd111b15aa1
 url https://download.file-hunter.com/Games/MSX1/CAS/Scrabble(1986)%5BLeisure%20Games%5D%5BRUN%27CAS-%27%5D.zip
+
+# The loader at F982h tests page 0 for RAM but puts the game at 4100h in
+# page 1. A cartridge can have RAM only in the first of those pages with
+# BASIC's subslots selected. Test the address the loader will write.
+patch side1:32C3 21 00 00 > 21 00 41
+
+# The last block holds AC17h bytes. LD BC,AC18h at F9B2h leaves TAPIN
+# waiting for one more byte instead of starting the game at 4100h.
+patch side1:32F3 01 18 AC > 01 17 AC
+
+# The sound at CC5Dh writes 7Eh to PSG register 7, reversing the MSX port
+# directions. BEh keeps the same tone with port A as an input and port B as an
+# output.
+patch side1:BE85 01 07 7E > 01 07 BE
+
+# Keep both port directions when CC78h silences the channels.
+patch side1:BEA0 01 07 7F > 01 07 BF
+
+# Correct the port directions for the second tone at CF63h too.
+patch side1:C18B 01 07 7E > 01 07 BE

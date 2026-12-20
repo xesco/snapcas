@@ -2,3 +2,7 @@
 cas HUNDRA.CAS
 sha1 4a2dfd9ac5a4cc4d3e7e5538ba9fbc72c8d71845
 url https://download.file-hunter.com/Games/MSX1/CAS/Hundra%20(1988)(Dinamic%20Software)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The player at 8955h starts with 3Fh and clears only tone and noise bits.
+# Start at BFh to keep PSG port B as an output when 89D1h writes register 7.
+patch page2:955 0E 3F > 0E BF

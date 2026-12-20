@@ -2,3 +2,48 @@
 cas MINER-MA.CAS
 sha1 bd96d9582489a349f9619a43425cec53ccb13759
 url https://download.file-hunter.com/Games/MSX1/CAS/Miner%20Machine%20(1987)(Eaglesoft)%5BRUN%27CAS-%27%5D.zip
+
+# The game calls the MSX1 BIOS at 0849h, just past CLS's RET NZ. On MSX2
+# that address pops the return address and BASIC goes looking for another
+# file. In the gap after the RET at 9EBDh, CP A sets Z and JP 00C3h enters
+# CLS through the BIOS jump table on both generations.
+patch side1:944 00 00 00 00 > BF C3 C3 00
+
+# Clear the screen before drawing the title at A11Ch.
+patch side1:BA2 CD 49 08 > CD BE 9E
+
+# Clear the title before the menu at A182h.
+patch side1:C08 CD 49 08 > CD BE 9E
+
+# Clear the screen when returning to the title at A1B7h.
+patch side1:C3D CD 49 08 > CD BE 9E
+
+# Use the same CLS routine after the delay at A5C3h.
+patch side1:1049 CD 49 08 > CD BE 9E
+
+# Clear the screen after hiding the sprites at A5DEh.
+patch side1:1064 CD 49 08 > CD BE 9E
+
+# Clear the screen on entering the selection menu at B4E3h.
+patch side1:1F69 CD 49 08 > CD BE 9E
+
+# Clear the screen on Escape at B5CFh.
+patch side1:2055 CD 49 08 > CD BE 9E
+
+# The sound routine at 9F13h sets both PSG ports to output. Keep the low six
+# mixer bits and leave port A as an input.
+patch side1:99B 1E C4 CD 93 00 > 1E 84 CD 93 00
+
+# The title loop at A21Ch writes register 7 on every pass. Use BEh to play the
+# same tone with port A set to input.
+patch side1:CA4 1E FE CD 93 00 > 1E BE CD 93 00
+
+# Keep the mixer setting and correct the port direction in the effect at
+# A52Ah.
+patch side1:FB2 1E C2 CD 93 00 > 1E 82 CD 93 00
+
+# Keep port A as an input in the effect at A55Ch.
+patch side1:FE4 1E D0 CD 93 00 > 1E 90 CD 93 00
+
+# Use the same port directions for the sound at B042h.
+patch side1:1ACA 1E C4 CD 93 00 > 1E 84 CD 93 00

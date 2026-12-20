@@ -25,3 +25,119 @@ patch side1:1AA87 D3 FE > 7F 52
 patch side1:1FDAA D3 FE > 7F 52
 patch side1:250BB D3 FE > 7F 52
 patch side2:263F D3 FE > 7F 52
+
+# The joystick read at 0DD4h starts with 07h and sets both direction bits in
+# PSG register 7. Write 87h at 0DE0h so port A remains an input. Keep port B
+# as an output and leave the mixer bits unchanged.
+patch page0:0DD8 F6 C0 > F6 80
+
+# After Fire, drawing the map overwrites the tape service and writes FFFFh at
+# C393h. On expanded RAM that switches subslots and crashes the game. Move the
+# colours from E980h-EBFFh to 2180h-23FFh and the pixels from EC00h-FFFFh to
+# 2400h-37FFh. The initial loader has already moved its stack from 2710h to
+# 5B54h. Read the new colours in the screen update.
+patch page0:0679 21 80 E9 > 21 80 21
+
+# Send the new pixel buffer to the VDP with the colours.
+patch page0:06FC 21 00 EC > 21 00 24
+
+# Read the relocated colours in the copy to the screen in RAM.
+patch page3:261D 21 80 E9 > 21 80 21
+
+# Copy the matching pixel data from 2400h.
+patch page3:2631 21 00 EC > 21 00 24
+
+# Scroll left from the start of the combined colour and pixel buffer.
+patch page3:293A 11 80 E9 > 11 80 21
+
+# Scroll right from the end of the buffer, now one byte below 3800h.
+patch page3:2943 11 00 00 > 11 00 38
+
+# Move the pixels up one row of tiles, from 2500h to 2400h.
+patch page3:2950 21 00 ED 11 00 EC > 21 00 25 11 00 24
+
+# Move the matching colours up one row, from 21A0h to 2180h.
+patch page3:295B 21 A0 E9 11 80 E9 > 21 A0 21 11 80 21
+
+# Move the pixels down one row, working backwards from 3800h.
+patch page3:2964 21 00 FF 11 00 00 > 21 00 37 11 00 38
+
+# Move the matching colours down one row, working backwards from 2400h.
+patch page3:296F 21 E0 EB 11 00 EC > 21 E0 23 11 00 24
+
+# Fade the pixels at 2400h in mission 1.
+patch page2:1224 21 00 EC > 21 00 24
+
+# Save and restore the background behind sprites at 2400h in mission 1.
+patch page2:3BC1 01 00 EC > 01 00 24
+
+# Draw map tiles at 2400h in mission 1.
+patch page3:0410 01 00 EC > 01 00 24
+
+# Draw tile colours at 2180h in mission 1.
+patch page3:043C 21 80 E9 > 21 80 21
+
+# Each new mission on side 1 loads its own copy of the drawing code. Each of
+# the four address changes flips the same bits (XOR C8h), preserving the block
+# XOR. Fade the pixels at 2400h in mission 2.
+patch side1:E1DA 21 00 EC > 21 00 24
+
+# Save and restore the background behind sprites at 2400h in mission 2.
+patch side1:10BDB 01 00 EC > 01 00 24
+
+# Draw map tiles at 2400h in mission 2.
+patch side1:1142A 01 00 EC > 01 00 24
+
+# Draw tile colours at 2180h in mission 2.
+patch side1:11456 21 80 E9 > 21 80 21
+
+# Fade the pixels at 2400h in mission 3.
+patch side1:1337C 21 00 EC > 21 00 24
+
+# Save and restore the background behind sprites at 2400h in mission 3.
+patch side1:15D33 01 00 EC > 01 00 24
+
+# Draw map tiles at 2400h in mission 3.
+patch side1:16582 01 00 EC > 01 00 24
+
+# Draw tile colours at 2180h in mission 3.
+patch side1:165AE 21 80 E9 > 21 80 21
+
+# Fade the pixels at 2400h in mission 4.
+patch side1:18509 21 00 EC > 21 00 24
+
+# Save and restore the background behind sprites at 2400h in mission 4.
+patch side1:1ADB7 01 00 EC > 01 00 24
+
+# Draw map tiles at 2400h in mission 4.
+patch side1:1B606 01 00 EC > 01 00 24
+
+# Draw tile colours at 2180h in mission 4.
+patch side1:1B632 21 80 E9 > 21 80 21
+
+# Fade the pixels at 2400h in mission 5.
+patch side1:1D6E3 21 00 EC > 21 00 24
+
+# Save and restore the background behind sprites at 2400h in mission 5.
+patch side1:200DA 01 00 EC > 01 00 24
+
+# Draw map tiles at 2400h in mission 5.
+patch side1:20929 01 00 EC > 01 00 24
+
+# Draw tile colours at 2180h in mission 5.
+patch side1:20955 21 80 E9 > 21 80 21
+
+# Fade the pixels at 2400h in mission 6.
+patch side1:2285C 21 00 EC > 21 00 24
+
+# Save and restore the background behind sprites at 2400h in mission 6.
+patch side1:253EB 01 00 EC > 01 00 24
+
+# Draw map tiles at 2400h in mission 6.
+patch side1:25C3A 01 00 EC > 01 00 24
+
+# Draw tile colours at 2180h in mission 6.
+patch side1:25C66 21 80 E9 > 21 80 21
+
+# Side 2 has a zero-filled header instead of mission 7. Both the CAS and TSX
+# copies have the same data. The game rejects the header after mission 6.

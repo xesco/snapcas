@@ -5,6 +5,6 @@
 # (over unused BIOS VDP copies; game never calls BIOS) and code at FF01h-FF84h.
 service at FFE1 FF01
 
-# FFE4h, in the BIOS's reserved bytes below those copies, holds FFh here, and a
-# block of service at takes zeros there. The game never reads or writes it.
-patch page3:3FE4 FF > 00
+# Capture both SX-2 configurations with slot 0 unexpanded. This leaves 00h at
+# FFE4h for the tape service. With slot 0 expanded that byte holds FFh.
+capture sx2-noexp0

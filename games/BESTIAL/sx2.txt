@@ -1,0 +1,6 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# With slot 0 expanded, the game has not loaded its sound routine at 9316h
+# when the snapshot is taken. Capture with slot 0 unexpanded so the loader
+# reaches the game.
+capture sx2-noexp0

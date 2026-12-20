@@ -2,3 +2,13 @@
 cas CURRO-JI.CAS
 sha1 ea8ae1e3323fef1390a78f958636cc73f53b8a60
 url https://download.file-hunter.com/Games/MSX1/CAS/Curro%20Jimenez%20(1989)(Zigurat%20Software)(es)%5BRUN%27CAS-%27%5D.zip
+
+# A music interrupt can select register 7 after the joystick code selects
+# register 15 and before it writes at CB20h. Send the pair of reads through a
+# helper above the stack at F177h.
+patch page3:B0F 01 03 AF > C3 77 F1
+
+# Save the interrupt state and disable interrupts while CB12h reads the two
+# joysticks. Load BC as at CB0Fh and re-enable interrupts only if they were
+# enabled on entry.
+patch page3:3177 00 00 00 00 00 00 00 00 00 00 00 00 00 00 > ED 57 F5 F3 01 03 AF CD 12 CB F1 E0 FB C9

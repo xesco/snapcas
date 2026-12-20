@@ -2,3 +2,8 @@
 cas MOUNTAIN.CAS
 sha1 437680147325dca6dceb0a8a6c490ce5d7a9ab35
 url https://download.file-hunter.com/Games/MSX1/CAS/Mountain%20Bike%20Racer%20(1990)(Positive)%5BRUN%27CAS-%27%5D.zip
+
+# The silence routine writes FFh to register 7 and keeps that value at 27A0h
+# for later channel changes. Use BFh so PSG port A stays an input while all
+# channels remain silent.
+patch side1:446A E6 C0 F6 FF 32 A0 27 > E6 80 F6 BF 32 A0 27

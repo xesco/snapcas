@@ -1,7 +1,6 @@
-# Lines for hbf700p-ram512k-msxdos2, the Sony HB-F700P (MSX2, 256 KB) with a 512 KB
-# RAM cartridge, under MSX-DOS 2.
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
 
-# The capture runs on hbf700p-msxdos2, the Sony HB-F700P with an MSX-DOS 2
-# cartridge. On hbf700p-ram512k-msxdos2 itself the game fails: build.py: page 3 is
-# not a RAM page that the snapshot keeps. `make games` wrote this line.
-capture hbf700p-msxdos2
+# With slot 0 expanded the write of 3Fh at C13Ch switches page 3 away from the
+# loader. Leave slot 0 unexpanded and capture in the RAM cartridge so the
+# loader keeps running.
+capture hbf700p-noexp0-ram512k-msxdos2

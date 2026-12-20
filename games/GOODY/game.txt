@@ -2,3 +2,8 @@
 cas GOODY.CAS
 sha1 6124f0b9fc800e4fa2e77006b8fecf5f787dc0aa
 url https://download.file-hunter.com/Games/MSX1/CAS/Goody%20(1987)(Opera%20Soft)(es)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The player initializes the PSG mixer copy at B19Fh to F8h and changes only
+# the noise bits. Start at B8h so the writes at A207h keep port A as an input
+# and port B as an output.
+patch side1:AD92 3E F8 32 9F B1 > 3E B8 32 9F B1

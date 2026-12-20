@@ -2,3 +2,8 @@
 cas COMANDES.CAS
 sha1 cd2ed6fd24df267f0e5f97e05a91d50bd28aebf4
 url https://download.file-hunter.com/Games/MSX1/CAS/Comando%20Tracer%20(1989)(Dinamic%20Software)(es)%5BRUN%27CAS-%27%5D.zip
+
+# At D6D5h the music routine starts the mixer at 3Fh and clears bits for
+# active tone and noise channels. Start at BFh so D751h writes register 7 with
+# PSG port B set to output and port A to input.
+patch page3:16D5 0E 3F > 0E BF

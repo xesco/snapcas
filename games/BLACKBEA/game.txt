@@ -2,3 +2,39 @@
 cas BLACKBEA.CAS
 sha1 aad3641ad18ae365984678e2c2bd96dcadfbb01b
 url https://download.file-hunter.com/Games/MSX1/CAS/Blackbeard%20(1988)(Topo%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The music player updates only the channel bits in the mixer byte at 894Dh.
+# Set bit 7 in the initial value so PSG port B stays an output.
+patch side1:93A6 00 > 80
+
+# Set bit 7 of register 7 in sound effect 1 so the loop at A416h keeps port B
+# set to output.
+patch page2:2461 07 3B > 07 BB
+
+# Set bit 7 of register 7 in sound effect 2 so the loop at A416h keeps port B
+# set to output.
+patch page2:2470 07 3D > 07 BD
+
+# Set bit 7 of register 7 in sound effect 3 so the loop at A416h keeps port B
+# set to output.
+patch page2:247F 07 3E > 07 BE
+
+# Set bit 7 of register 7 in sound effect 4 so the loop at A416h keeps port B
+# set to output.
+patch page2:248C 07 2F > 07 AF
+
+# Set bit 7 of register 7 in sound effect 5 so the loop at A416h keeps port B
+# set to output.
+patch page2:249B 07 3B > 07 BB
+
+# Set bit 7 of register 7 in sound effect 6 so the loop at A416h keeps port B
+# set to output.
+patch page2:24A8 07 2F > 07 AF
+
+# Set bit 7 of register 7 in sound effect 7 so the loop at A416h keeps port B
+# set to output.
+patch page2:24B7 07 3E > 07 BE
+
+# Set bit 7 of register 7 in sound effect 8 so the loop at A416h keeps port B
+# set to output.
+patch page2:24C6 07 3E > 07 BE

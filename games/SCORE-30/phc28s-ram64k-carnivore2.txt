@@ -1,0 +1,6 @@
+# Lines for the Sanyo PHC-28S with a 64 KB RAM cartridge and a Carnivore2.
+
+# The mixer byte at CFF0h starts at FAh on this configuration. Clear bit 6 to
+# keep joystick port A as input. The music player changes only the channel
+# bits.
+patch page3:FF0 FA > BA

@@ -2,3 +2,11 @@
 cas SIR-FRED.CAS
 sha1 35fa3531ebb6bdc630938fa480dea5dd207ad622
 url https://download.file-hunter.com/Games/MSX1/CAS/Sir%20Fred%20(1986)(Zigurat%20Software)(es)%5BRUN%27CAS-%27%5D.zip
+
+# When the title tune stops, the loop clears registers 13 to 1. Call the
+# helper at 6049h to choose the value for each register and count down in C.
+patch page1:1276 01 0D 00 79 D3 A0 AF D3 A1 0B 78 B1 20 F5 C9 > 01 0D 00 79 D3 A0 CD 49 60 D3 A1 0D 20 F5 C9
+
+# Return 80h for register 7 so PSG port B stays an output. Return zero for the
+# other registers.
+patch page1:2049 00 00 00 00 00 00 00 > FE 07 3E 80 C8 AF C9

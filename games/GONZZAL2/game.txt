@@ -2,3 +2,7 @@
 cas GONZZALB.CAS
 sha1 8ce00b443862f0d3f74921277792270cbeb7c40a
 url https://download.file-hunter.com/Games/MSX1/CAS/Gonzzalezz%20(1989)(Opera%20Soft)(es)(Side%20B)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The music player initializes the mixer at 9631h to 38h and changes
+# individual noise bits. Start at B8h to keep PSG port B as an output.
+patch side1:BCF3 3E 38 32 31 96 > 3E B8 32 31 96

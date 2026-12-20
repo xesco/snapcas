@@ -2,7 +2,9 @@
 docs/FORMATS.md, CAS data and TSX data): the readers of CAS and TSX files, the
 tape model, the tape service's tape, and a load that starts at a later file.
 The tests write each tape's bytes. Pure tier."""
+import hashlib
 import os
+from pathlib import Path
 import re
 import struct
 import unittest
@@ -12,6 +14,7 @@ import build
 import capture
 from cas import HEADER as CAS_HEADER
 import gamefile
+import msx
 import tape
 import tsx
 
@@ -79,6 +82,48 @@ class Reader(unittest.TestCase):
         # A block 4Bh whose length leaves out a part of its settings.
         with self.assertRaisesRegex(tape.TapeError, "block 4Bh at Ah is shorter than its 12 bytes"):
             tape.read("GAME.TSX", tsx_file(b"\x4B" + struct.pack("<I", 11) + bytes(11)))
+
+
+class Files(unittest.TestCase):
+    def test_a_wrong_playable_tape_is_rejected_by_capture_and_by_a_rebuild(self):
+        wanted = hashlib.sha1(b"the intended dump").hexdigest()
+        folder = support.snapshot_game(os.path.join(support.temp(self), "GAME"),
+                                       text=f"cas GAME.CAS\nsha1 {wanted}\n")
+        for tool in (capture.capture, build.write_image):
+            with self.subTest(tool=tool):
+                with self.assertRaises(msx.Failure) as failed:
+                    tool(folder, support.VG8020, folder)
+                self.assertEqual(failed.exception.status, 1)
+                self.assertIn("GAME.CAS", failed.exception.error)
+                self.assertIn(wanted, failed.exception.error)
+                self.assertIn(hashlib.sha1(support.BASIC_TAPE).hexdigest(), failed.exception.error)
+
+    def test_each_declared_digest_applies_to_the_original_side_before_patching(self):
+        folder = Path(support.temp(self))
+        game = gamefile.Game(str(folder))
+        game.tape, game.side2 = "FIRST.CAS", "SECOND.CAS"
+        sides = (support.BASIC_TAPE, b"side two")
+        for name, data in zip((game.tape, game.side2), sides):
+            (folder / name).write_bytes(data)
+        # A local tape can omit hashes. Each one it does declare must match.
+        self.assertEqual(tape.read_files(game, folder), sides)
+        game.sha1 = [hashlib.sha1(data).hexdigest() for data in sides]
+        game.side2 = None
+        with self.assertRaisesRegex(tape.TapeError, "second SHA-1 needs a side2"):
+            tape.read_files(game, folder)
+        game.side2 = "SECOND.CAS"
+        self.assertEqual(tape.read_files(game, folder), sides)
+        (folder / game.side2).write_bytes(b"different side")
+        with self.assertRaisesRegex(tape.TapeError, "SECOND.CAS.*SHA-1"):
+            tape.read_files(game, folder)
+        (folder / game.side2).write_bytes(sides[1])
+        game.patches = [gamefile.read_patch(["side2:0", "73", ">", "53"], "test")]
+        self.assertEqual(tape.played(game, folder), (sides[0], b"Side two"))
+        game.sha1.pop()
+        with self.assertRaisesRegex(tape.TapeError, "patch lines need sha1"):
+            tape.played(game, folder)
+        game.patches = []
+        self.assertEqual(tape.read_files(game, folder), sides)
 
 
 class Model(unittest.TestCase):

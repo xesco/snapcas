@@ -7,3 +7,7 @@
 # 00h, subslot 0 in every page.
 patch side1:6586 AA > 00
 patch side1:AC4E AA > 00
+
+# The game and the tape service both need page 0 of the DOS mapper. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0

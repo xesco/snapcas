@@ -1,0 +1,6 @@
+# Lines for the Sanyo PHC-28S with a 64 KB RAM cartridge and a Carnivore2.
+
+# The slot search at F380h and F385h leaves the title frozen. The player at
+# 8117h sends FFh to PSG register 7 instead of the mixer value. Capture
+# without the Carnivore2 to keep the game in the RAM cartridge.
+capture phc28s-ram64k

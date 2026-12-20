@@ -1,0 +1,6 @@
+# Lines for the Gradiente Expert XP-800 with an SD Mapper v1.
+
+# The stack reaches FFFFh at EBBCh, switching subslots in the SD Mapper.
+# Capture without the cartridge so the top of the stack is in the XP-800's
+# RAM.
+capture xp800

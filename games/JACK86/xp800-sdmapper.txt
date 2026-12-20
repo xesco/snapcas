@@ -1,0 +1,6 @@
+# Lines for the Gradiente Expert XP-800 with an SD Mapper v1.
+
+# The loader writes the last byte of the game to FFFFh, the SD Mapper's
+# subslot register. Capture without the cartridge so FFFFh is RAM in slot 2
+# and the loader can finish.
+capture xp800

@@ -2,3 +2,15 @@
 cas XENON.CAS
 sha1 ff36ec9abfd753c1faf79ddc75c637cabfb87546
 url https://download.file-hunter.com/Games/MSX1/CAS/Xenon%20(1988)(Dro%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The music player changes only the channel bits in the mixer byte. Start with
+# bit 7 set to keep port B as output.
+patch page0:1EE4 3F > BF
+
+# Keep bit 7 when combining the mixer byte with the masks for sound effects.
+# All 20 masks at 18DFh and every 17 bytes after it have bit 7 set.
+patch page0:187D F6 2D 21 F0 1E > F6 AD 21 F0 1E
+
+# During sound reset, write 80h to register 7 and zero to the other registers.
+# Then silence the mixer with BFh so the joystick ports keep their directions.
+patch page0:18BA 06 00 11 00 0D 97 0E A0 ED 51 0E A1 ED 79 15 F2 C0 18 11 3F 07 > 06 0E 78 3D D3 A0 FE 07 3E 80 28 01 AF D3 A1 10 F1 00 11 BF 07

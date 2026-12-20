@@ -97,7 +97,7 @@ class OneCommand(Snap):
             "build     done: 3 records, 52 port writes, up to 3 free mapper segments",
             "check     pass  the restored machine equals the snapshot",
             "check     pass  the game does not write to the tape service in page 3",
-            "check     pass  the machine does not reboot",
+            "check     pass  the game resumes without a crash, reboot or stalled BIOS tape read",
             "check     pass  the game does not stop at a BASIC error"])
         # A game folder outside games/ keeps its image in its work folder.
         self.assertTrue(os.path.isfile(os.path.join(restored.out, "ONECOMMA.SNP")))

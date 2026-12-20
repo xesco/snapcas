@@ -1,0 +1,5 @@
+# Lines for the Panasonic FS-A1 with a MegaFlashROM SCC+ SD.
+
+# The write of D0h at DBDAh switches page 3 away from the loader. Capture
+# without the MegaFlashROM so RAMCA uses the internal RAM.
+capture fsa1

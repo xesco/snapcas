@@ -7,3 +7,7 @@
 # bytes hold zeros at the snapshot, and neither the game nor the BIOS writes them in
 # the check's minute of play. A later load of the game could.
 service at F8E1
+
+# F8E1h to F97Eh contain data where the tape service needs free space. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0

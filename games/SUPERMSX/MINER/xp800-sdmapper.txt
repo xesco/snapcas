@@ -1,0 +1,6 @@
+# Lines for the Gradiente Expert XP-800 with an SD Mapper v1.
+
+# The loader selects slot 2 for pages 1 and 2 but leaves page 3 in the SD
+# Mapper. The CPU then runs FFh bytes. Capture without the cartridge to keep
+# all three pages in the XP-800's RAM.
+capture xp800

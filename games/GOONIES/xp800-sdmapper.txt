@@ -1,0 +1,6 @@
+# Lines for the Gradiente Expert XP-800 with an SD Mapper v1.
+
+# With the SD Mapper in page 3, the stack reaches FFFFh at 0C49h and the game
+# crashes. Capture in the XP-800's internal RAM to keep the stack out of the
+# expanded slot.
+capture xp800

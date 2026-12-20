@@ -2,3 +2,18 @@
 cas FLASH-GO.CAS
 sha1 198d67a82942f9616b905ec60e3b459fd6d74ef6
 url https://download.file-hunter.com/Games/MSX1/CAS/Flash%20Gordon%20(1987)(Mastertronic%20Added%20Dimension)%5BRUN%27CAS-%27%5D.zip
+
+# With SP at 0000h, a push writes FFFFh and switches subslots on expanded RAM.
+# Start the stack at FFE7h, below the MSX2 VDP register copies and ROM slot.
+patch side1:1D70 31 00 00 > 31 E7 FF
+
+# Use the same stack top at the second LD SP,0000h.
+patch side1:1D8A 31 00 00 > 31 E7 FF
+
+# Keep the third stack setup below the BIOS workspace too.
+patch side1:2728 31 00 00 > 31 E7 FF
+
+# The sound routine at 95CBh sets both high bits of PSG register 7. Set only
+# bit 7 so port A stays an input and port B an output, without changing the
+# mixer.
+patch side1:2042 F6 C0 > F6 80

@@ -1,0 +1,5 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# With slot 0 expanded, the loader stops at byte 1,023. Capture with slot 0
+# unexpanded so it can load all 61,894 bytes and display the controls menu.
+capture sx2-noexp0

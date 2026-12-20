@@ -1,0 +1,5 @@
+# Lines for the Sanyo PHC-28S with a 64 KB RAM cartridge and a Carnivore2.
+
+# After F1 the game changes the video mode while it swaps RAM slots. Capture
+# with just the Carnivore2 to keep the graphics screen visible.
+capture phc28s-empty-carnivore2

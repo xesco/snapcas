@@ -1,8 +1,6 @@
-# Lines for hbf700p-ram512k-msxdos2, the Sony HB-F700P (MSX2, 256 KB) with a 512 KB
-# RAM cartridge, under MSX-DOS 2.
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
 
-# The capture runs on hbf700p-msxdos2, the Sony HB-F700P with an MSX-DOS 2
-# cartridge. On hbf700p-ram512k-msxdos2 itself the game fails: point 2: fail: the
-# game writes FD00h, in the tape service's part of page 3, from 04B9h. `make games`
-# wrote this line.
-capture hbf700p-msxdos2
+# As in Dustin, the write at EBA0h switches page 3 away from the loader.
+# Capture with slot 0 unexpanded and no RAM cartridge so page 3 stays in the
+# internal RAM in slot 3.
+capture hbf700p-noexp0-msxdos2

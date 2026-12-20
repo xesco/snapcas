@@ -2,3 +2,8 @@
 cas CORSARIO.CAS
 sha1 88a04fc32c79c314c3d272d2e8b409b1acf2238e
 url https://download.file-hunter.com/Games/MSX1/CAS/Corsarios%20(1989)(Opera%20Soft)(es)(Side%20A)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The music player initializes the mixer byte at 8D10h to 38h, then updates
+# individual noise bits. Set bit 7 before the first note so port B stays an
+# output.
+patch side1:B769 3E 38 32 10 8D > 3E B8 32 10 8D

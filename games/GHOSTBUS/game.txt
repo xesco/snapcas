@@ -2,3 +2,10 @@
 cas GHOSTBUS.CAS
 sha1 8d828d0fd761f7140f3c07cfc7b8db2b6cb43692
 url https://download.file-hunter.com/Games/MSX1/CAS/Ghostbusters%20II%20(1989)(Activision)%5BRUN%27CAS-%27%5D.zip
+
+# At 0571h the reader sets both direction bits before reading the joystick.
+# Set only bit 7 so PSG port A stays an input.
+patch side1:67C0 F6 C0 > F6 80
+
+# Adjust the XOR checksum of the 120Ah-byte block for the change to bit 6.
+patch side1:7852 95 > D5

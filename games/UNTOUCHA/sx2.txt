@@ -1,0 +1,9 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# The game and the tape service both need page 0 of the DOS mapper. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0
+
+# When play starts, the move at 766Dh overwrites memory through FE00h. Place
+# the tape entries at FEE1h and the code at FF01h, above that range.
+service at FEE1 FF01

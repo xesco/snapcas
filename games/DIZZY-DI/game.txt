@@ -2,3 +2,350 @@
 cas DIZZY-DI.CAS
 sha1 c58c54dce31cc5c7cd54b1a6df1a57caa7c39d16
 url https://download.file-hunter.com/Games/MSX1/CAS/Dizzy%20Dice%20(1988)(Players%20Software)%5BRUN%27CAS-%27%5D.zip
+
+# The picture loader and game call routines inside the MSX1 BIOS. On an MSX2
+# the first call can reset the machine before the game loads. Call the
+# standard BIOS entries instead. The addresses below are the call sites after
+# BLOAD.
+
+# At 8CA0h in the picture loader, call ERAFNK through 00CCh.
+patch side1:24E CD 15 0B > CD CC 00
+
+# At 8CA3h in the picture loader, call INIGRP through 0072h.
+patch side1:251 CD D2 05 > CD 72 00
+
+# At 8CA6h in the picture loader, call SETGRP through 007Eh.
+patch side1:254 CD 02 06 > CD 7E 00
+
+# At 8CADh in the picture loader, call WRTVDP through 0047h.
+patch side1:25B CD 7F 05 > CD 47 00
+
+# At 8CB8h in the picture loader, call FILVRM through 0056h.
+patch side1:266 CD 15 08 > CD 56 00
+
+# At 8CC4h in the picture loader, call LDIRVM through 005Ch.
+patch side1:272 CD 44 07 > CD 5C 00
+
+# At 8CE5h in the picture loader, call FILVRM through 0056h.
+patch side1:293 CD 15 08 > CD 56 00
+
+# At 8CF7h in the picture loader, call FILVRM through 0056h.
+patch side1:2A5 CD 15 08 > CD 56 00
+
+# At 8CB1h in the last block, call ERAFNK through 00CCh.
+patch side1:489F CD 15 0B > CD CC 00
+
+# At 8CB4h in the last block, call INIGRP through 0072h.
+patch side1:48A2 CD D2 05 > CD 72 00
+
+# At 8CB7h in the last block, call SETGRP through 007Eh.
+patch side1:48A5 CD 02 06 > CD 7E 00
+
+# At 8CCCh in the last block, call FILVRM through 0056h.
+patch side1:48BA CD 15 08 > CD 56 00
+
+# At 8CD6h in the last block, call FILVRM through 0056h.
+patch side1:48C4 CD 15 08 > CD 56 00
+
+# At 8CDDh in the last block, call WRTVDP through 0047h.
+patch side1:48CB CD 7F 05 > CD 47 00
+
+# At 8D33h in the last block, call CHSNS through 009Ch.
+patch side1:4921 CD 6A 0D > CD 9C 00
+
+# At 8D39h in the last block, call CHGET through 009Fh.
+patch side1:4927 CD CB 10 > CD 9F 00
+
+# At 8D3Dh in the last block, call KILBUF through 0156h.
+patch side1:492B CD 68 04 > CD 56 01
+
+# At 8D59h in the last block, call RDVRM through 004Ah.
+patch side1:4947 CD D7 07 > CD 4A 00
+
+# At 8D67h in the last block, call FILVRM through 0056h.
+patch side1:4955 CD 15 08 > CD 56 00
+
+# At 8D83h in the last block, call LDIRVM through 005Ch.
+patch side1:4971 CD 44 07 > CD 5C 00
+
+# At 8D93h in the last block, call FILVRM through 0056h.
+patch side1:4981 CD 15 08 > CD 56 00
+
+# At 8DFBh in the last block, call CHSNS through 009Ch.
+patch side1:49E9 CD 6A 0D > CD 9C 00
+
+# At 8E01h in the last block, call KILBUF through 0156h.
+patch side1:49EF CD 68 04 > CD 56 01
+
+# At 8E1Ah in the last block, call FILVRM through 0056h.
+patch side1:4A08 CD 15 08 > CD 56 00
+
+# At 8F1Dh in the last block, call KILBUF through 0156h.
+patch side1:4B0B CD 68 04 > CD 56 01
+
+# At 8F4Ch in the last block, call CHSNS through 009Ch.
+patch side1:4B3A CD 6A 0D > CD 9C 00
+
+# At 8FC6h in the last block, call FILVRM through 0056h.
+patch side1:4BB4 CD 15 08 > CD 56 00
+
+# At 901Bh in the last block, call LDIRVM through 005Ch.
+patch side1:4C09 CD 44 07 > CD 5C 00
+
+# At 9027h in the last block, call LDIRVM through 005Ch.
+patch side1:4C15 CD 44 07 > CD 5C 00
+
+# At 9031h in the last block, call LDIRVM through 005Ch.
+patch side1:4C1F CD 44 07 > CD 5C 00
+
+# At 9054h in the last block, call FILVRM through 0056h.
+patch side1:4C42 CD 15 08 > CD 56 00
+
+# At 905Fh in the last block, call FILVRM through 0056h.
+patch side1:4C4D CD 15 08 > CD 56 00
+
+# At 9069h in the last block, call FILVRM through 0056h.
+patch side1:4C57 CD 15 08 > CD 56 00
+
+# At 9073h in the last block, call WRTPSG through 0093h.
+patch side1:4C61 CD 02 11 > CD 93 00
+
+# At 9079h in the last block, call WRTPSG through 0093h.
+patch side1:4C67 CD 02 11 > CD 93 00
+
+# At 9080h in the last block, call WRTPSG through 0093h.
+patch side1:4C6E CD 02 11 > CD 93 00
+
+# At 908Bh in the last block, call WRTPSG through 0093h.
+patch side1:4C79 CD 02 11 > CD 93 00
+
+# At 90A0h in the last block, call WRTPSG through 0093h.
+patch side1:4C8E CD 02 11 > CD 93 00
+
+# At 90A6h in the last block, call WRTPSG through 0093h.
+patch side1:4C94 CD 02 11 > CD 93 00
+
+# At 90ADh in the last block, call WRTPSG through 0093h.
+patch side1:4C9B CD 02 11 > CD 93 00
+
+# At 90B9h in the last block, call WRTPSG through 0093h.
+patch side1:4CA7 CD 02 11 > CD 93 00
+
+# At 90C6h in the last block, call WRTPSG through 0093h.
+patch side1:4CB4 CD 02 11 > CD 93 00
+
+# At 9473h in the last block, call FILVRM through 0056h.
+patch side1:5061 CD 15 08 > CD 56 00
+
+# At 947Fh in the last block, call LDIRVM through 005Ch.
+patch side1:506D CD 44 07 > CD 5C 00
+
+# At 94A0h in the last block, call FILVRM through 0056h.
+patch side1:508E CD 15 08 > CD 56 00
+
+# At 94B2h in the last block, call FILVRM through 0056h.
+patch side1:50A0 CD 15 08 > CD 56 00
+
+# At 9540h in the last block, call KILBUF through 0156h.
+patch side1:512E CD 68 04 > CD 56 01
+
+# At 9590h in the last block, call FILVRM through 0056h.
+patch side1:517E CD 15 08 > CD 56 00
+
+# At 95CFh in the last block, call FILVRM through 0056h.
+patch side1:51BD CD 15 08 > CD 56 00
+
+# At 961Ah in the last block, call KILBUF through 0156h.
+patch side1:5208 CD 68 04 > CD 56 01
+
+# At 96F0h in the last block, call KILBUF through 0156h.
+patch side1:52DE CD 68 04 > CD 56 01
+
+# At 9737h in the last block, call FILVRM through 0056h.
+patch side1:5325 CD 15 08 > CD 56 00
+
+# At 9753h in the last block, call FILVRM through 0056h.
+patch side1:5341 CD 15 08 > CD 56 00
+
+# At 988Fh in the last block, call FILVRM through 0056h.
+patch side1:547D CD 15 08 > CD 56 00
+
+# At 989Ah in the last block, call FILVRM through 0056h.
+patch side1:5488 CD 15 08 > CD 56 00
+
+# At 98A6h in the last block, call FILVRM through 0056h.
+patch side1:5494 CD 15 08 > CD 56 00
+
+# At 98B1h in the last block, call FILVRM through 0056h.
+patch side1:549F CD 15 08 > CD 56 00
+
+# At 98BDh in the last block, call FILVRM through 0056h.
+patch side1:54AB CD 15 08 > CD 56 00
+
+# At 98C8h in the last block, call FILVRM through 0056h.
+patch side1:54B6 CD 15 08 > CD 56 00
+
+# At 992Bh in the last block, call KILBUF through 0156h.
+patch side1:5519 CD 68 04 > CD 56 01
+
+# At 99A9h in the last block, call FILVRM through 0056h.
+patch side1:5597 CD 15 08 > CD 56 00
+
+# At 9A1Ah in the last block, call KILBUF through 0156h.
+patch side1:5608 CD 68 04 > CD 56 01
+
+# At 9A7Ah in the last block, call FILVRM through 0056h.
+patch side1:5668 CD 15 08 > CD 56 00
+
+# At 9A84h in the last block, call FILVRM through 0056h.
+patch side1:5672 CD 15 08 > CD 56 00
+
+# At 9A8Eh in the last block, call FILVRM through 0056h.
+patch side1:567C CD 15 08 > CD 56 00
+
+# At 9AE1h in the last block, call LDIRVM through 005Ch.
+patch side1:56CF CD 44 07 > CD 5C 00
+
+# At 9AEDh in the last block, call LDIRVM through 005Ch.
+patch side1:56DB CD 44 07 > CD 5C 00
+
+# At 9AF8h in the last block, call LDIRVM through 005Ch.
+patch side1:56E6 CD 44 07 > CD 5C 00
+
+# At 9B06h in the last block, call LDIRVM through 005Ch.
+patch side1:56F4 CD 44 07 > CD 5C 00
+
+# At 9B12h in the last block, call LDIRVM through 005Ch.
+patch side1:5700 CD 44 07 > CD 5C 00
+
+# At 9B1Dh in the last block, call LDIRVM through 005Ch.
+patch side1:570B CD 44 07 > CD 5C 00
+
+# At 9B31h in the last block, call FILVRM through 0056h.
+patch side1:571F CD 15 08 > CD 56 00
+
+# At 9B6Ah in the last block, call FILVRM through 0056h.
+patch side1:5758 CD 15 08 > CD 56 00
+
+# At 9B84h in the last block, call FILVRM through 0056h.
+patch side1:5772 CD 15 08 > CD 56 00
+
+# At 9B9Eh in the last block, call FILVRM through 0056h.
+patch side1:578C CD 15 08 > CD 56 00
+
+# At 9BFAh in the last block, call FILVRM through 0056h.
+patch side1:57E8 CD 15 08 > CD 56 00
+
+# At 9C06h in the last block, call FILVRM through 0056h.
+patch side1:57F4 CD 15 08 > CD 56 00
+
+# At 9C33h in the last block, call KILBUF through 0156h.
+patch side1:5821 CD 68 04 > CD 56 01
+
+# At 9CACh in the last block, call FILVRM through 0056h.
+patch side1:589A CD 15 08 > CD 56 00
+
+# At 9DCBh in the last block, call FILVRM through 0056h.
+patch side1:59B9 CD 15 08 > CD 56 00
+
+# At 9DE0h in the last block, call CHSNS through 009Ch.
+patch side1:59CE CD 6A 0D > CD 9C 00
+
+# At 9DE8h in the last block, call CHGET through 009Fh.
+patch side1:59D6 CD CB 10 > CD 9F 00
+
+# At 9E11h in the last block, call LDIRVM through 005Ch.
+patch side1:59FF CD 44 07 > CD 5C 00
+
+# At 9E1Dh in the last block, call LDIRVM through 005Ch.
+patch side1:5A0B CD 44 07 > CD 5C 00
+
+# At 9E29h in the last block, call LDIRVM through 005Ch.
+patch side1:5A17 CD 44 07 > CD 5C 00
+
+# At 9E35h in the last block, call LDIRVM through 005Ch.
+patch side1:5A23 CD 44 07 > CD 5C 00
+
+# At 9E85h in the last block, call FILVRM through 0056h.
+patch side1:5A73 CD 15 08 > CD 56 00
+
+# At 9E8Eh in the last block, call FILVRM through 0056h.
+patch side1:5A7C CD 15 08 > CD 56 00
+
+# At 9E98h in the last block, call FILVRM through 0056h.
+patch side1:5A86 CD 15 08 > CD 56 00
+
+# At 9EE3h in the last block, call FILVRM through 0056h.
+patch side1:5AD1 CD 15 08 > CD 56 00
+
+# At 9EEDh in the last block, call FILVRM through 0056h.
+patch side1:5ADB CD 15 08 > CD 56 00
+
+# At 9EF7h in the last block, call FILVRM through 0056h.
+patch side1:5AE5 CD 15 08 > CD 56 00
+
+# At 9F01h in the last block, call FILVRM through 0056h.
+patch side1:5AEF CD 15 08 > CD 56 00
+
+# At A055h in the last block, call FILVRM through 0056h.
+patch side1:5C43 CD 15 08 > CD 56 00
+
+# At A05Eh in the last block, call FILVRM through 0056h.
+patch side1:5C4C CD 15 08 > CD 56 00
+
+# At A067h in the last block, call FILVRM through 0056h.
+patch side1:5C55 CD 15 08 > CD 56 00
+
+# At A09Dh in the last block, call LDIRMV through 0059h.
+patch side1:5C8B CD 0F 07 > CD 59 00
+
+# At A0A9h in the last block, call LDIRVM through 005Ch.
+patch side1:5C97 CD 44 07 > CD 5C 00
+
+# At A0B5h in the last block, call LDIRMV through 0059h.
+patch side1:5CA3 CD 0F 07 > CD 59 00
+
+# At A0C1h in the last block, call LDIRVM through 005Ch.
+patch side1:5CAF CD 44 07 > CD 5C 00
+
+# At A0CDh in the last block, call LDIRMV through 0059h.
+patch side1:5CBB CD 0F 07 > CD 59 00
+
+# At A0D9h in the last block, call LDIRVM through 005Ch.
+patch side1:5CC7 CD 44 07 > CD 5C 00
+
+# At A10Fh in the last block, call FILVRM through 0056h.
+patch side1:5CFD CD 15 08 > CD 56 00
+
+# At A11Ah in the last block, call FILVRM through 0056h.
+patch side1:5D08 CD 15 08 > CD 56 00
+
+# At A124h in the last block, call FILVRM through 0056h.
+patch side1:5D12 CD 15 08 > CD 56 00
+
+# At A13Dh in the last block, call FILVRM through 0056h.
+patch side1:5D2B CD 15 08 > CD 56 00
+
+# At A149h in the last block, call FILVRM through 0056h.
+patch side1:5D37 CD 15 08 > CD 56 00
+
+# At A156h in the last block, call FILVRM through 0056h.
+patch side1:5D44 CD 15 08 > CD 56 00
+
+# At A165h in the last block, call FILVRM through 0056h.
+patch side1:5D53 CD 15 08 > CD 56 00
+
+# At A170h in the last block, call FILVRM through 0056h.
+patch side1:5D5E CD 15 08 > CD 56 00
+
+# At A17Ch in the last block, call FILVRM through 0056h.
+patch side1:5D6A CD 15 08 > CD 56 00
+
+# At A194h in the last block, call FILVRM through 0056h.
+patch side1:5D82 CD 15 08 > CD 56 00
+
+# At A19Eh in the last block, call FILVRM through 0056h.
+patch side1:5D8C CD 15 08 > CD 56 00
+
+# At A1A7h in the last block, call FILVRM through 0056h.
+patch side1:5D95 CD 15 08 > CD 56 00

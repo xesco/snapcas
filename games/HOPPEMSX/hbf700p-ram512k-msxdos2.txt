@@ -1,0 +1,6 @@
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
+
+# With slot 0 expanded, the stack reaches FFFFh in slot 3 and the game crashes
+# after restore. The same load with slot 0 unexpanded keeps the game running
+# in the RAM cartridge.
+capture hbf700p-noexp0-ram512k-msxdos2

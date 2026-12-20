@@ -1,0 +1,15 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# Capture with slot 0 unexpanded. With the normal layout the machine restarts
+# after restore.
+capture sx2-noexp0
+
+# Delay the switch to page 0 RAM until the graphics screen is ready. Jump over
+# a short routine that maps RAM in slot 3-0 via ENASLT and re-enables
+# interrupts.
+patch page2:2199 FB 21 00 10 3A AD F3 CD 24 00 FB > 18 09 26 10 3E 83 CD 24 00 FB C9
+
+# The copy in RAM lacks part of the BIOS needed by INIGRP. Use the original
+# BIOS for INIGRP, then call the mapping routine in place of the dummy RET at
+# A16Ah.
+patch page2:21B7 CD 6A A1 CD 72 00 > CD 72 00 CD 9B A1

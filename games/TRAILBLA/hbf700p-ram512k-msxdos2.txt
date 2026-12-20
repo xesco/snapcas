@@ -1,0 +1,5 @@
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
+
+# With slot 0 expanded the loader stops at byte 583 and the CPU runs FFh bytes
+# after restore. Capture with slot 0 unexpanded to read all 38,399 bytes.
+capture hbf700p-noexp0-ram512k-msxdos2

@@ -2,3 +2,11 @@
 cas SOUL-OF.CAS
 sha1 b1159df6d6829149c11302e44cc8bd1df158057d
 url https://download.file-hunter.com/Games/MSX1/CAS/Soul%20of%20a%20Robot%20(1987)(Mastertronic)%5BRUN%27CAS-%27%5D.zip
+
+# The game sets the mixer and its copy at 111Dh to 7Fh. Use BFh so port A
+# stays an input and port B stays an output during the sound effects.
+patch side1:7BE 3E 7F 32 1D 11 3E 07 D3 A0 3E 7F > 3E BF 32 1D 11 3E 07 D3 A0 3E BF
+
+# The snapshot already contains 7Fh in the live mixer byte. Keep port A as
+# input and port B as output when the routine at 33C9h updates the sound.
+patch page0:111D 7F > BF

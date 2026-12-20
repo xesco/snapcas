@@ -2,3 +2,7 @@
 cas POOGABOO.CAS
 sha1 4c1be248fd4943ca2173761f38ad82f0880b1bd4
 url https://download.file-hunter.com/Games/MSX1/CAS/Poogaboo%20(1991)(Opera%20Soft)(es)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# The effects update individual channels in the mixer at 85DBh. Start at B8h
+# to keep port B set to output when the player writes register 7.
+patch side1:B91B 38 > B8

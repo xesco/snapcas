@@ -1,0 +1,5 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# With slot 0 expanded, the loader stops at byte 697 before it has loaded the
+# game. Capture with slot 0 unexpanded so it reaches the prompt for side 2.
+capture sx2-noexp0

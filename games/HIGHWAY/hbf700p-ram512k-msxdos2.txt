@@ -1,8 +1,6 @@
-# Lines for hbf700p-ram512k-msxdos2, the Sony HB-F700P (MSX2, 256 KB) with a 512 KB
-# RAM cartridge, under MSX-DOS 2.
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
 
-# The capture runs on hbf700p-msxdos2, the Sony HB-F700P with an MSX-DOS 2
-# cartridge. On hbf700p-ram512k-msxdos2 itself the game fails: build.py: the 26
-# bytes below SP 000Bh cross a page boundary or include FFFFh. `make games` wrote
-# this line.
-capture hbf700p-msxdos2
+# With slot 0 expanded the loader stops at byte 24,639 and the CPU runs FFh
+# bytes after restore. Keep the RAM cartridge out and leave slot 0 unexpanded
+# so the loader reaches byte 42,005.
+capture hbf700p-noexp0-msxdos2

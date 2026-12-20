@@ -2,3 +2,11 @@
 cas GUILLERM.CAS
 sha1 ab6d68ce76bd8314c5c816ab0cd43ec374aadbee
 url https://download.file-hunter.com/Games/MSX1/CAS/Guillermo%20Tell%20(1989)(Opera%20Soft)(es)%5Bgunstick%5D%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# Set bit 7 in the mixer value already playing at the snapshot. The player
+# changes only the noise bits of this byte.
+patch page2:B1E 38 > B8
+
+# Keep port B as output each time the player resets the mixer at 868Ch. The
+# note timing stays unchanged.
+patch page2:68A 3E 38 32 1E 8B > 3E B8 32 1E 8B

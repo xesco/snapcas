@@ -3,3 +3,27 @@
 cas TITANIC.CAS
 sha1 fc61d92e6c72dfb909f3ad34227b8e6cbad1b627
 url https://download.file-hunter.com/Games/MSX1/CAS/Titanic%20(1988)(Topo%20Soft)(es)(Side%20A)%5BRUN%27CAS-%27%5D.zip
+
+# Keep bit 7 in the first channel's mixer mask so the title music leaves port
+# B set to output at F586h.
+patch page3:33F2 16 09 3A 7D F5 > 16 89 3A 7D F5
+
+# The effects player also writes register 7 directly at EFBCh. Keep bit 7 in
+# the mixer value in table 1.
+patch page3:2FFB 07 3B > 07 BB
+
+# The effects player also writes register 7 directly at EFBCh. Keep bit 7 in
+# the mixer value in table 2.
+patch page3:3008 07 2F > 07 AF
+
+# The effects player also writes register 7 directly at EFBCh. Keep bit 7 in
+# the mixer value in table 3.
+patch page3:3017 07 3B > 07 BB
+
+# The effects player also writes register 7 directly at EFBCh. Keep bit 7 in
+# the mixer value in table 4.
+patch page3:3026 07 3E > 07 BE
+
+# The effects player also writes register 7 directly at EFBCh. Keep bit 7 in
+# the mixer value in table 5.
+patch page3:3035 07 3D > 07 BD

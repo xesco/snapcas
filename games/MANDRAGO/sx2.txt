@@ -1,0 +1,13 @@
+# Lines for the SX-2 with its slot 0 expanded.
+
+# The loader switches page 3 away from the captured RAM. Capture with slot 0
+# unexpanded.
+capture sx2-noexp0
+
+# The graphics block ends with the value at 48ECh and no run length. At 4098h,
+# load HL with zero early and store it at 48ECh so the decoder stops before
+# the FFh bytes in unused RAM.
+patch side1:440 00 00 00 DD 21 D0 40 21 00 00 > 21 00 00 DD 21 D0 40 22 EC 48
+
+# Include the store at 409Fh in the checksum of the graphics block.
+patch side1:C95 AB > 01

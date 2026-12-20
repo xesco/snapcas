@@ -1,0 +1,6 @@
+# Lines for the Panasonic FS-A1 with a MegaFlashROM SCC+ SD.
+
+# After loading with the MegaFlashROM, the write to the slot register at F38Ch
+# switches page 3 away from the running code. Capture on the bare FS-A1 to
+# keep that page in internal RAM.
+capture fsa1

@@ -9,3 +9,7 @@ cas SUPERB.CAS
 sha1 09f3b40ac2697ec3eddc984ef6188b3a7ae6d034
 url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.9%20(febbraio%201988)%20-%20cas_9.zip
 start KARATE
+
+# The sound routine initializes register 7 to 78h. Use B8h for the same
+# channels with PSG port A as an input and port B as an output.
+patch page2:33CC 3E 78 D3 A1 > 3E B8 D3 A1

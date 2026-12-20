@@ -8,3 +8,99 @@ url https://download.file-hunter.com/Games/MSX1/CAS/Moonwalker%20(1989)(US%20Gol
 # at 778 seconds in the BIOS's tape code with the ROM in page 0, so the PHC-28S
 # file's patch of the loader's stub in page 0 has no RAM page to patch.
 snapshot at 135
+
+# Each level reaches FFFEh. Redirect the stores at FCC9h to FD7Eh so the
+# loader does not destroy its own tape service or the SX-2 subslot routine.
+# Jump instead of calling because the destination can be the stack itself.
+patch page0:38FD 02 D9 DD 23 > C3 D8 3B 00
+
+# Put the service back before the next tape call. Interrupts are already
+# disabled.
+patch page0:38A0 21 A6 FC > CD A7 3B
+
+# Once the read finishes, give the level its bytes back before it runs.
+patch page0:3924 21 8E FC > CD B0 3B
+
+# Swap in the service, then resume saving the loader workspace from FCA6h
+# down.
+patch page0:3BA7 00 00 00 00 00 00 00 > CD C0 3B 21 A6 FC C9
+
+# Swap in the game data, then resume restoring the workspace from FC8Eh up.
+patch page0:3BB0 FF FF FF FF FF FF FF > CD C0 3B 21 8E FC C9
+
+# When the level uses this area, exchange the 182 bytes at FCC9h with the
+# buffer at 3AF0h, between the loader and the colour table.
+patch page0:3BC0 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF 00 00 00 00 00 00 00 > 3A A6 3B B7 C8 21 C9 FC 11 F0 3A 06 B6 1A 4E 77 79 12 23 13 10 F7 C9
+
+# Map only FCC9h to FD7Eh to 3AF0h to 3BA5h. Mark the buffer in use, or store
+# normally outside this range, then advance IX.
+patch page0:3BD8 00 00 00 00 00 00 00 00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF 00 00 00 00 00 00 00 > 21 37 03 09 30 12 11 4A FF 19 38 0C 11 A6 3B 19 77 3E 01 32 A6 3B 18 01 02 D9 DD 23 C3 01 39
+
+# Keep port B as output when the first sound table plays noise through the
+# mixer.
+patch side1:8994 FA 37 1F > FA B7 1F
+
+# Start the mixer copy at B639h with the same tone channels and bit 7 set.
+patch side1:5F92 38 > B8
+
+# Keep bit 7 set in the silence routine's register table at B9EBh.
+patch side1:6344 00 > 80
+
+# Preserve the joystick port directions when the next player uses C0F7h.
+patch side1:9148 38 > B8
+
+# Adjust the XOR checksum of the 580h-byte block for the mixer byte at C0F7h.
+patch side1:9501 25 > A5
+
+# Also set bit 7 in the noise effect at E05Dh. The four bit changes in this
+# block cancel in its XOR checksum.
+patch side1:89B6 38 > B8
+
+# Keep port B as an output when the first level plays the mixer table at
+# CF10h.
+patch side1:16E21 38 > B8
+
+# Update the XOR checksum of the first level after changing bit 7.
+patch side1:19F10 39 > B9
+
+# Set bit 7 in level 2's mixer table at C0CDh so port B stays an output.
+patch side1:212EE 38 > B8
+
+# Set bit 7 in level 2's mixer table at C105h so port B stays an output.
+patch side1:21326 1C > 9C
+
+# Set bit 7 in level 2's mixer table at C113h so port B stays an output.
+patch side1:21334 1F > 9F
+
+# Adjust the XOR checksum of level 2 for the 3 mixer changes.
+patch side1:25220 B4 > 34
+
+# Set bit 7 in level 3's mixer table at CF19h so port B stays an output.
+patch side1:2D44A 3E > BE
+
+# Set bit 7 in level 3's mixer table at CF21h so port B stays an output.
+patch side1:2D452 3D > BD
+
+# Set bit 7 in level 3's mixer table at CF29h so port B stays an output.
+patch side1:2D45A 3C > BC
+
+# Set bit 7 in level 3's mixer table at CF31h so port B stays an output.
+patch side1:2D462 1C > 9C
+
+# Set bit 7 in level 3's mixer table at CF39h so port B stays an output.
+patch side1:2D46A 1C > 9C
+
+# Adjust the XOR checksum of level 3 for the 5 mixer changes.
+patch side1:30530 DF > 5F
+
+# Set bit 7 in level 4's mixer table at F234h so port B stays an output.
+patch side1:38F55 38 > B8
+
+# Set bit 7 in level 4's mixer table at F26Ch so port B stays an output.
+patch side1:38F8D 1C > 9C
+
+# Set bit 7 in level 4's mixer table at F27Ah so port B stays an output.
+patch side1:38F9B 1F > 9F
+
+# Adjust the XOR checksum of level 4 for the 3 mixer changes.
+patch side1:39D20 CC > 4C

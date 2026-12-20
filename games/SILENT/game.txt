@@ -2,3 +2,7 @@
 cas SILENT.CAS
 sha1 a914027bcb159a418bb7cea33fd7f403e8453b0b
 url https://download.file-hunter.com/Games/MSX1/CAS/Silent%20Shadow%20(1988)(Topo%20Soft)%5BRUN%27CAS-%27%5D.zip
+
+# Set bit 7 in the first channel mask in RAM so the mixer keeps port B as
+# output. The other channels shift this mask left.
+patch page0:2AA3 16 09 3A 2E 2C > 16 89 3A 2E 2C

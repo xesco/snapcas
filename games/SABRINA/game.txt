@@ -2,3 +2,25 @@
 cas SABRINA.CAS
 sha1 66904af07137f56e23b4409f3aef9e24a5b9e052
 url https://download.file-hunter.com/Games/MSX1/CAS/Sabrina%20(1989)(Iber%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# The first sound table at 9DECh sends 3Eh to PSG register 7. Keep port B as
+# an output by setting bit 7, without changing the mixer.
+patch side1:7AC1 3E > BE
+
+# Set bit 7 for the mixer byte at 9E13h in the first copy of the sound tables.
+patch side1:7AE1 37 > B7
+
+# Set bit 7 for the mixer byte at 9E3Bh in the first copy of the sound tables.
+patch side1:7B09 00 > 80
+
+# Set bit 7 for the mixer byte at 9DF3h in the second copy of the sound
+# tables.
+patch side1:106B1 3E > BE
+
+# Set bit 7 for the mixer byte at 9E13h in the second copy of the sound
+# tables.
+patch side1:106D1 37 > B7
+
+# Set bit 7 for the mixer byte at 9E3Bh in the second copy of the sound
+# tables.
+patch side1:106F9 00 > 80

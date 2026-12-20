@@ -12,3 +12,19 @@ start JAPAN
 # The capture reads the tape up to the next program's loader, so the rest of the
 # tape holds only the magazine's later programs, which this game never reads.
 service no
+
+# The stop request at E007h doubles as the mixer value when the music stops.
+# Request silence with BFh so PSG port A stays an input.
+patch page2:B12 3E FF 32 07 E0 > 3E BF 32 07 E0
+
+# Test for the new stop request before calling B380h with BFh in A.
+patch page2:CD5 FE FF 20 07 CD 80 B3 > FE BF 20 07 CD 80 B3
+
+# Start the mixer at B8h to keep port A as an input while the same channels
+# play.
+patch page2:336B 3E F8 32 88 E0 > 3E B8 32 88 E0
+
+# When a tune ends, load the same BFh from 8B13h with the original instruction
+# timing. The loop at B38Bh already clears E280h through E2C2h, including
+# E2BDh.
+patch page2:337C 32 BD E2 3D > 3A 13 8B 00

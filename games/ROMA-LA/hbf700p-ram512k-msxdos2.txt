@@ -1,0 +1,6 @@
+# Lines for the Sony HB-F700P with a 512 KB RAM cartridge and MSX-DOS 2.
+
+# RAMCA searches from slot 3 down for RAM in pages 1 and 0. Capture without
+# the RAM cartridge and with slot 0 unexpanded so the loader and BASIC use the
+# same RAM in slot 3.
+capture hbf700p-noexp0-msxdos2

@@ -8,3 +8,7 @@
 # hold zeros at the snapshot and in a minute of play with keys on
 # sx2-extramapper-mcp.
 service at EEE1
+
+# EEE1h to EF7Eh contain data where the tape service needs free space. Capture
+# with slot 0 unexpanded so the game starts with the correct memory layout.
+capture sx2-noexp0

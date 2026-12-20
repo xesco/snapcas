@@ -2,3 +2,43 @@
 cas OCEAN-CO.CAS
 sha1 67ecd249b567a7ef59f093bafeeb62b21a9cf7d8
 url https://download.file-hunter.com/Games/MSX1/CAS/Ocean%20Conqueror%20(1987)(Mastertronic)%5BRUN%27CAS-%27%5D.zip
+
+# When play starts, the routine at 653Bh sends FFh to PSG register 7. BFh
+# leaves the mixer silent with port A as input and port B as output.
+patch page1:2542 3E FF C3 A2 5B > 3E BF C3 A2 5B
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 0 at
+# 5638h. Preserve the six mixer bits.
+patch page1:1645 07 FF > 07 BF
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 1 at
+# 5653h. Preserve the six mixer bits.
+patch page1:1656 07 07 > 07 87
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 2 at
+# 5698h. Preserve the six mixer bits.
+patch page1:16A7 07 00 > 07 80
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 3 at
+# 5664h. Preserve the six mixer bits.
+patch page1:1673 07 F8 > 07 B8
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 4 at
+# 5681h. Preserve the six mixer bits.
+patch page1:1690 07 F8 > 07 B8
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 5 at
+# 56FAh. Preserve the six mixer bits.
+patch page1:1709 07 C0 > 07 80
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 6 at
+# 56E3h. Preserve the six mixer bits.
+patch page1:16F2 07 C0 > 07 80
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 7 at
+# 56CCh. Preserve the six mixer bits.
+patch page1:16DB 07 C0 > 07 80
+
+# Keep the PSG port directions at 10 binary in register 7 of sound effect 8 at
+# 56B5h. Preserve the six mixer bits.
+patch page1:16C4 07 C0 > 07 80

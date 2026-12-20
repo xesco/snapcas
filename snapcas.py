@@ -52,7 +52,7 @@ EMU_HOME = os.path.join(ROOT, "out", "cache", "openmsx-home")
 # What each point of check.py's report checks (docs/internals/restorer-and-check.md, Check).
 POINTS = {1: "the restored machine equals the snapshot",
           2: "the game does not write to the tape service in page 3",
-          3: "the machine does not reboot",
+          3: "the game resumes without a crash, reboot or stalled BIOS tape read",
           4: "the game does not stop at a BASIC error"}
 
 
@@ -218,8 +218,16 @@ def sync_card(args):
     try:
         machine = find_machine(args.machine)
         card.check_destination(args.destination)
-        files = card.card_files(os.path.join(gamefile.IMAGES, machine), os.path.join(ROOT, "bin", "SNAPCAS.COM"))
-        copied, unchanged = card.sync(files, args.destination)
+        images = os.path.join(gamefile.IMAGES, machine)
+        files = card.card_files(images, os.path.join(ROOT, "bin", "SNAPCAS.COM"))
+
+        def warn_failed(source, data):
+            key = gamefile.path_below(os.path.dirname(source), images)
+            for mode in check.failed_checks(machine, key, data):
+                print(f"snapcas.py: warning: {os.path.relpath(source, ROOT)} previously failed {mode}",
+                      file=sys.stderr)
+
+        copied, unchanged = card.sync(files, args.destination, on_image=warn_failed)
     except (Choice, OSError, card.CardError) as e:
         print(f"snapcas.py: {e}", file=sys.stderr)
         return 1
@@ -295,8 +303,8 @@ def main():
     try_.set_defaults(run=try_game)
     sync_ = verbs.add_parser("sync", help="copy a machine's images and SNAPCAS.COM to a card",
                              description="Copy a machine's images and SNAPCAS.COM to a card: the files that are "
-                                         "new or changed, each read back and compared. No image on the card "
-                                         "is deleted.")
+                                         "new or changed, each read back and compared. Warn about images that "
+                                         "failed --check. No image on the card is deleted.")
     sync_.add_argument("machine", help="a machine's name, as snapcas.py machines lists it")
     sync_.add_argument("destination", help="the card's top folder, such as /Volumes/MSX")
     sync_.set_defaults(run=sync_card)

@@ -25,6 +25,21 @@ proc word_at {a} {
     expr {[debug read memory $a] | ([debug read memory [expr {($a + 1) & 0xFFFF}]] << 8)}
 }
 
+proc motor_on {} { expr {([debug read ioports 0xAA] & 0x10) == 0} }
+
+# With the main ROM in page 0, the CPU can be in a BIOS tape routine or
+# in a helper such as BREAKX with a return address in the tape code.
+proc in_bios_tape {pc first words} {
+    if {$pc >= $first && $pc <= 0x1B44} { return 1 }
+    if {$pc >= 0x4000} { return 0 }
+    set sp [reg SP]
+    for {set n 0} {$n < $words} {incr n} {
+        set w [word_at [expr {($sp + 2 * $n) & 0xFFFF}]]
+        if {$w >= $first && $w <= 0x1B44} { return 1 }
+    }
+    return 0
+}
+
 # Whether page 0 selects the slot of a slot ID. sub_of gives an expanded
 # slot's subslot register: the check reads it, while the capture keeps track
 # of it, because a read writes port A8h, which the capture watches.

@@ -1,0 +1,6 @@
+# Lines for the Gradiente Expert XP-800 with an SD Mapper v1.
+
+# With the SD Mapper present, the loader writes 00h to the slot register at
+# F389h, switching page 3 away from its own code. Capture with the XP-800's
+# internal RAM to keep the loader running.
+capture xp800

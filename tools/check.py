@@ -11,10 +11,12 @@ COMMAND.COM. The report goes to check/report.txt in the game's work folder.
 Exit status: 0 when the check passes, 1 for an error in the command line or
 the input files, 2 when openMSX fails, 3 when the check fails.
 """
+import hashlib
 import os
 import shutil
 import struct
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -146,7 +148,39 @@ def restore_seconds(size):
     return max(RESTORE, READ_START + size // READ_RATE)
 
 
-def settings(snapshot, report, name, state_name, facts, size, resident=None):
+def _failure_marker(out, digest, keys):
+    # Each variant replaces check/report.txt. Keep the verdict for each
+    # distinct image outside check/, including runs with gameplay keys.
+    return os.path.join(out, "failed-checks", digest + ("-keys" if keys else ""))
+
+
+def _record_check(out, digest, keys, status, report):
+    """A completed check updates only its own image and key setting."""
+    # An empty or truncated report can fail the gate without a failed point.
+    if status == 3 and not any(n and not passed for n, passed, _ in points(report)):
+        return
+    marker = _failure_marker(out, digest, keys)
+    try:
+        if status == 3:
+            os.makedirs(os.path.dirname(marker), exist_ok=True)
+            open(marker, "ab").close()
+        elif os.path.isfile(marker):
+            os.remove(marker)
+    except OSError as e:
+        print(f"check.py: warning: cannot update the sync warning for {marker}: {e}", file=sys.stderr)
+
+
+def failed_checks(machine, key, data):
+    """The check modes that failed for the exact bytes sync is copying."""
+    out = gamefile.out_folder(machine, gamefile.game_folder(key))
+    if not os.path.isdir(os.path.join(out, "failed-checks")):
+        return []
+    digest = hashlib.sha256(data).hexdigest()
+    return [mode for keys, mode in ((False, "--check"), (True, "--check with SNAPCAS_KEYS=1"))
+            if os.path.isfile(_failure_marker(out, digest, keys))]
+
+
+def settings(snapshot, report, name, state_name, facts, size, resident=None, keys=False):
     """Tcl variables for check.tcl: its own, the names and values of the
     snapshot's state as kv, and build.txt's facts under their names. size is
     the image's size in bytes, and resident the machine's resident program or
@@ -166,7 +200,7 @@ def settings(snapshot, report, name, state_name, facts, size, resident=None):
         "stop": "{" + stop_address(com, SYMBOLS) + "}",
         # The check's keys: 1 presses space during the 60 seconds (check.tcl,
         # press_keys).
-        "keys": "1" if os.environ.get("SNAPCAS_KEYS") == "1" else "0",
+        "keys": "1" if keys else "0",
         "resident": "{" + ("" if resident is None else
                            " ".join(str(n) for n in (resident.slot_id, resident.address, *resident.code))) + "}",
         **{key: "{" + value + "}" for key, value in facts.items()},
@@ -174,7 +208,7 @@ def settings(snapshot, report, name, state_name, facts, size, resident=None):
     return "".join(f"set ::C({k}) {v}\n" for k, v in s.items())
 
 
-def _prepare_check(game_arg, machine_name, dos_dir):
+def _prepare_check(game_arg, machine_name, dos_dir, keys):
     """Loads check inputs and builds the Tcl script and output paths."""
     try:
         folder = gamefile.game_folder(game_arg)
@@ -186,6 +220,8 @@ def _prepare_check(game_arg, machine_name, dos_dir):
         snapshot = Snapshot(os.path.join(out, "snap")).load()
         if not os.path.exists(image):
             raise OSError(f"{image}: no image; run build.py first")
+        with open(image, "rb") as f:
+            data = f.read()
         facts = read_facts(out)
         if not facts["tail"]:
             raise OSError(f"{out}/build.txt: no tail line; run build.py again")
@@ -194,16 +230,15 @@ def _prepare_check(game_arg, machine_name, dos_dir):
         state_name = f"snapcas-check-{os.getpid()}"
         boot_after = (msx.at_prompt(machine, f"{machine.dos[1]}:\rAUTOEXEC", "start_check")
                       if machine.dos else "start_check")
-        script = (settings(snapshot, report, game.name, state_name, facts, os.path.getsize(image),
-                           machine.resident)
+        script = (settings(snapshot, report, game.name, state_name, facts, len(data), machine.resident, keys)
                   + msx.tcl("tcl/memory.tcl") + msx.tcl("tcl/check.tcl")
                   + f"\nsafe {{boot {{{msx.boot_steps(machine)}}} {{{boot_after}}}}}\n")
     except (OSError, gamefile.GameFileError, msx.MachineError) as e:
         raise msx.Failure(1, f"check.py: {e}")
-    return game, machine, dos, image, check_dir, report, state_name, script
+    return game, machine, dos, data, check_dir, report, state_name, script
 
 
-def _make_check_disk(check_dir, game_name, dos, image, disk_size):
+def _make_check_disk(check_dir, game_name, dos, data, disk_size):
     """Creates the check directory, AUTOEXEC.BAT, and boot disk image."""
     shutil.rmtree(check_dir, ignore_errors=True)
     os.makedirs(check_dir)
@@ -212,9 +247,17 @@ def _make_check_disk(check_dir, game_name, dos, image, disk_size):
         f.write(f"SNAPCAS {game_name}\r\n")
     disk = os.path.join(check_dir, "disk.dsk")
     try:
-        msx.make_disk(disk, dos + [COM, image, autoexec], disk_size)
+        # Give openMSX the same bytes whose digest identifies the result,
+        # even if a new build replaces the work image during import.
+        with tempfile.TemporaryDirectory(dir=check_dir) as folder:
+            image = os.path.join(folder, game_name + ".SNP")
+            with open(image, "wb") as f:
+                f.write(data)
+            msx.make_disk(disk, dos + [COM, image, autoexec], disk_size)
     except msx.DiskError as e:
         raise msx.Failure(2, f"check.py: {e}", broke=e.broke)
+    except OSError as e:
+        raise msx.Failure(2, f"check.py: {e}", broke=True)
     return disk
 
 
@@ -222,9 +265,17 @@ def check(game_arg, machine_name, dos_dir):
     """Runs the restorer of a game's image in openMSX on a machine, as
     check.py's arguments name them, with the DOS system files of dos_dir.
     Returns (verdict, report_text): 0 on pass, 3 on fail."""
-    game, machine, dos, image, check_dir, report, state_name, script = _prepare_check(
-        game_arg, machine_name, dos_dir)
-    disk = _make_check_disk(check_dir, game.name, dos, image, machine.disk_size)
+    status, text, _ = check_image(game_arg, machine_name, dos_dir)
+    return status, text
+
+
+def check_image(game_arg, machine_name, dos_dir):
+    """As check(), with the SHA-256 of the bytes that passed. The batch
+    runner must not take its digest from a later build at the same path."""
+    keys = os.environ.get("SNAPCAS_KEYS") == "1"
+    game, machine, dos, data, check_dir, report, state_name, script = _prepare_check(
+        game_arg, machine_name, dos_dir, keys)
+    disk = _make_check_disk(check_dir, game.name, dos, data, machine.disk_size)
     msx.remove_savestates(state_name)
     try:
         stderr = msx.run([*machine.args, f"-{machine.disk}", os.path.abspath(disk)], script, timeout=TIMEOUT)
@@ -243,7 +294,10 @@ def check(game_arg, machine_name, dos_dir):
     if status == 2:
         raise msx.Failure(2, "check.py: openMSX stopped before the report's end; see "
                           f"{check_dir}{msx.last_output(stderr)}", broke=True, output=text)
-    return status, text
+    digest = hashlib.sha256(data).hexdigest()
+    if gamefile.game_key(game.folder) is not None:
+        _record_check(os.path.dirname(check_dir), digest, keys, status, text)
+    return status, text, digest if status == 0 else None
 
 
 def main():

@@ -4,10 +4,12 @@ A game file holds one setting per line: a key, a space and a value. A line that
 starts with # is a comment, and blank lines are ignored. A machine's game file beside
 game.txt, named after the machine file, adds the lines that fit only that machine.
 """
+import hashlib
 import math
 import os
 import re
 import shlex
+import tempfile
 import textwrap
 import urllib.parse
 
@@ -276,16 +278,39 @@ def published_path(machine, folder, name):
     return None if key is None else os.path.join(IMAGES, machine, key, f"{name}.SNP")
 
 
-def publish(machine, folder):
+def image_digest(path):
+    """SHA-256 of an image, as returned by check_image()."""
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def publish(machine, folder, digest=None):
     """Moves a shipped or custom game's image from its work folder to
     images/<machine>/<game>/, where the user takes it, and returns its path, or
-    None for a game folder elsewhere, whose image stays."""
+    None for a game folder elsewhere, whose image stays. For a checked build,
+    only publish the image whose digest passed."""
     name = read_game(folder, machine).name
     target = published_path(machine, folder, name)
     if target is None:
         return None
     os.makedirs(os.path.dirname(target), exist_ok=True)
-    os.replace(image_path(machine, folder, name), target)
+    source = image_path(machine, folder, name)
+    if digest is None:
+        os.replace(source, target)
+        return target
+
+    # Take the file under a private name so a concurrent build cannot
+    # replace it between the comparison and the move to images/.
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(source)) as staging:
+        staged = os.path.join(staging, os.path.basename(source))
+        os.replace(source, staged)
+        try:
+            if image_digest(staged) != digest:
+                raise GameFileError(f"{source} changed during the check. Run the check again.")
+            os.replace(staged, target)
+        finally:
+            if os.path.exists(staged) and not os.path.lexists(source):
+                os.replace(staged, source)
     return target
 
 

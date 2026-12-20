@@ -2,3 +2,14 @@
 cas ZONA-0.CAS
 sha1 6642f3318f747b15ef1d5d69d23a1264d4f6514b
 url https://download.file-hunter.com/Games/MSX1/CAS/Zona%200%20(1991)(Topo%20Soft)(es)%5BRUN%27CAS-%27%5D.zip
+
+# Keep the joystick port directions in the first channel mask of the title
+# music.
+patch page0:324E 16 09 3A D9 33 > 16 89 3A D9 33
+
+# Keep the same port directions when the next block loads the second player at
+# C6C8h.
+patch side1:100C5 16 09 3A AF C7 > 16 89 3A AF C7
+
+# Update the XOR checksum of the later block for the change to bit 7.
+patch side1:10F6D F2 > 72

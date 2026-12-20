@@ -13,10 +13,10 @@ The check boots the DOS files of the machine's folder below dos/, as snapcas.py
 snap --check does, or those of --dos. The results go to
 out/games/<machine>.txt, one line per game file: its folder, a tab and the
 first line of its check's report, the failed point with its first line, or the
-failed step's error. A game file whose inputs are unchanged keeps its last
-result and its image in images/, unless --full. A result that says that the
-run broke, as an openMSX that stopped, is not kept, so the next run makes it
-again.
+failed step's error. Unless --full, unchanged inputs keep their last result.
+A pass also requires the published image to match the checked bytes.
+If the run broke, for example when openMSX stopped early, the next run tries
+that game again.
 
 The run then tries each game file that fails, and that names no capture
 variant, on the capture variants that the machine file lists, as snapcas.py
@@ -33,6 +33,7 @@ Exit status: 0 when every game file that fails is in one of the two lists, 1
 for an error in the command line, a list or the machine's files, 3 when
 another game file fails, 130 when Ctrl-C stops the run.
 """
+import collections
 import concurrent.futures
 import hashlib
 import os
@@ -123,23 +124,22 @@ def snapshot_hash_path(machine, name):
 
 def snapshot_valid(machine, name, cap_hash):
     """Whether the work folder already holds a snapshot built from cap_hash."""
-    snap = os.path.join(gamefile.out_folder(machine, os.path.join(GAMES, name)), "snap")
-    mark = os.path.join(snap, ".hash")
-    if not (os.path.isfile(os.path.join(snap, "state.txt")) and os.path.isfile(mark)):
+    mark = snapshot_hash_path(machine, name)
+    if not os.path.isfile(os.path.join(os.path.dirname(mark), "state.txt")):
         return False
     try:
         with open(mark) as f:
             return f.read().strip() == cap_hash
-    except OSError:
+    except (OSError, UnicodeError):
         return False
 
 
 def mark_snapshot(machine, name, cap_hash):
     """Records cap_hash beside a completed snapshot so later runs can reuse it."""
-    snap = os.path.join(gamefile.out_folder(machine, os.path.join(GAMES, name)), "snap")
-    if os.path.isfile(os.path.join(snap, "state.txt")):
+    mark = snapshot_hash_path(machine, name)
+    if os.path.isfile(os.path.join(os.path.dirname(mark), "state.txt")):
         try:
-            with open(os.path.join(snap, ".hash"), "w") as f:
+            with open(mark, "w") as f:
                 f.write(cap_hash + "\n")
         except OSError:
             pass
@@ -186,13 +186,45 @@ def inputs_hash(machine, name, tools):
     return h.hexdigest()
 
 
+# Only a passing check has an image digest. The user-facing report stays
+# separate from these cache records.
+Cached = collections.namedtuple("Cached", "inputs digest message")
+
+
 def read_cache(path):
-    """A machine's last results, by game file: (inputs' hash, result)."""
+    """Keep the last complete record for each game. Old three-column rows
+    cannot identify the image that passed."""
+    cache = {}
     if not os.path.exists(path):
-        return {}
+        return cache
     with open(path) as f:
-        return {name: (h, result) for name, h, result in
-                (line.rstrip("\n").split("\t", 2) for line in f if line.count("\t") >= 2)}
+        for line in f:
+            fields = line.rstrip("\n").split("\t", 3)
+            if line.endswith("\n") and len(fields) == 4:
+                name, inputs, digest, message = fields
+                cache[name] = Cached(inputs, digest or None, message)
+    return cache
+
+
+def cache_line(name, entry):
+    return f"{name}\t{entry.inputs}\t{entry.digest or ''}\t{entry.message}\n"
+
+
+def keep_result(path, kept, name, inputs, result):
+    """Save completed work immediately so Ctrl-C leaves a resumable cache."""
+    kept[name] = Cached(inputs, result.digest, result.message)
+    with open(path + ".cache", "a") as f:
+        f.write(cache_line(name, kept[name]))
+
+
+def image_matches(path, digest):
+    """Whether the published image still contains the bytes that passed."""
+    if not digest or not path or not os.path.isfile(path):
+        return False
+    try:
+        return gamefile.image_digest(path) == digest
+    except OSError:
+        return False
 
 
 # The games' processes that run now, for Ctrl-C to stop them, and whether it
@@ -228,6 +260,24 @@ def run_game(machine, name, dos, variants=False, skip_capture=False):
     return pipeline.read_result(process.returncode, out, err)
 
 
+def run_job(machine, name, dos, variants=False, skip_capture=False):
+    """Protect the snapshot marker and confirm publication for both normal
+    runs and variant trials."""
+    if not skip_capture:
+        # A capture can fail before it replaces state.txt, or stop partway
+        # through replacing a snapshot. Invalidate the old marker first.
+        try:
+            os.unlink(snapshot_hash_path(machine, name))
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            return pipeline.broken(f"games.py: cannot invalidate the snapshot: {e}")
+    result = run_game(machine, name, dos, variants=variants, skip_capture=skip_capture)
+    if result.passed and not image_matches(result.image, result.digest):
+        return pipeline.broken(f"games.py: the published image of {name} is missing or differs from the checked image")
+    return result
+
+
 def stop_games():
     """Stops the games' processes that run, each with its openMSX, as Ctrl-C
     stops a tool run by hand, and starts no other."""
@@ -241,12 +291,6 @@ def stop_games():
                     process.terminate()
             except OSError:
                 pass
-
-
-def image_missing(machine, name, game):
-    """Whether images/ lacks the image of a game file, which a pass moved
-    there."""
-    return not os.path.isfile(gamefile.published_path(machine, os.path.join(GAMES, name), game.name))
 
 
 def capture_comments(machine, variant, failure):
@@ -283,8 +327,7 @@ def load_games(machine, names):
 def run_batch(pool, machine, dos, todo, reuse, hashes, cap_hashes, path, results, kept):
     """Runs every game in todo in parallel, appending non-transient results to the cache."""
     no_retry = set()
-    jobs = {pool.submit(run_game, machine, name, dos,
-                        **({"skip_capture": True} if name in reuse else {})): name for name in todo}
+    jobs = {pool.submit(run_job, machine, name, dos, skip_capture=name in reuse): name for name in todo}
     for done, job in enumerate(concurrent.futures.as_completed(jobs), 1):
         name = jobs[job]
         result = job.result()
@@ -292,58 +335,44 @@ def run_batch(pool, machine, dos, todo, reuse, hashes, cap_hashes, path, results
         print(f"{done}/{len(todo)}  {name}  {results[name]}" + ("  (not kept)" if result.transient else ""),
               flush=True)
         if not result.transient:
-            kept.add(name)
             if result.step == "capture" and result.status == 1:
                 no_retry.add(name)
-            if name not in reuse:
+            if name not in reuse and result.step != "capture":
                 mark_snapshot(machine, name, cap_hashes[name])
-            with open(path + ".cache", "a") as f:
-                f.write(f"{name}\t{hashes[name]}\t{results[name]}\n")
+            keep_result(path, kept, name, hashes[name], result)
     return no_retry
 
 
-def retry_variants(pool, machine, dos, again, hashes, cap_hashes, tools, cap_tools, path, results):
+def retry_variants(pool, machine, dos, again, tools, cap_tools, path, results, kept):
     """Tries failing games on capture variants, writing capture lines for any that pass."""
     fixed = []
     if not again:
         return fixed
-    # Variant captures overwrite snap/state.txt; invalidate snap/.hash first so
-    # an interrupted run cannot reuse a variant's snapshot as the base machine's.
-    for name in again:
-        mark = snapshot_hash_path(machine, name)
-        if os.path.exists(mark):
-            try:
-                os.unlink(mark)
-            except OSError:
-                pass
     print(f"{machine}: {len(again)} game files that fail to try on the capture variants", flush=True)
-    jobs = {pool.submit(run_game, machine, name, dos, True): name for name in again}
+    jobs = {pool.submit(run_job, machine, name, dos, variants=True): name for name in again}
     for done, job in enumerate(concurrent.futures.as_completed(jobs), 1):
         name = jobs[job]
         result = job.result()
         if result.variant:
             gamefile.add_capture_line(os.path.join(GAMES, name), machine, result.variant,
                                       *capture_comments(machine, result.variant, results[name]))
-            hashes[name] = inputs_hash(machine, name, tools)
-            cap_hashes[name] = inputs_hash(machine, name, cap_tools)
-            mark_snapshot(machine, name, cap_hashes[name])
+            mark_snapshot(machine, name, inputs_hash(machine, name, cap_tools))
             results[name] = result.message
             fixed.append(name)
-            with open(path + ".cache", "a") as f:
-                f.write(f"{name}\t{hashes[name]}\t{results[name]}\n")
+            keep_result(path, kept, name, inputs_hash(machine, name, tools), result)
         print(f"{done}/{len(again)}  {name}  " + (f"capture {result.variant}" if result.variant else
                                                 result.message + ("  (not kept)" if result.transient else "")),
               flush=True)
     return fixed
 
 
-def write_report(path, names, results, kept, hashes, in_openmsx, in_snapcas, fixed):
+def write_report(path, names, results, kept, in_openmsx, in_snapcas, fixed):
     """Writes the report and cache files, prints failure groups, and returns exit status."""
     with open(path, "w") as report, open(path + ".cache", "w") as f:
         for name in names:
             report.write(f"{name}\t{results[name]}\n")
             if name in kept:
-                f.write(f"{name}\t{hashes[name]}\t{results[name]}\n")
+                f.write(cache_line(name, kept[name]))
 
     failed = {name for name in names if results[name] != pipeline.PASS}
     for listed, file in ((in_openmsx, OPENMSX_FAILURES), (in_snapcas, SNAPCAS_FAILURES)):
@@ -398,25 +427,33 @@ def main():
     os.makedirs(os.path.dirname(path), exist_ok=True)
     cache = {} if args.full else read_cache(path + ".cache")
     games, errors = load_games(args.machine, names)
-    hashes = {name: inputs_hash(args.machine, name, tools) for name in names}
-    cap_hashes = {name: inputs_hash(args.machine, name, cap_tools) for name in names}
-    todo = [name for name, h in hashes.items()
-            if name not in errors and (name not in cache or cache[name][0] != h or (
-                cache[name][1] == pipeline.PASS and image_missing(args.machine, name, games[name])))]
+    hashes = {name: inputs_hash(args.machine, name, tools) for name in names if name not in errors}
+    kept, todo = {}, []
+    for name in hashes:
+        entry = cache.get(name)
+        if entry is None or entry.inputs != hashes[name]:
+            todo.append(name)
+            continue
+        game = games[name]
+        if entry.message == pipeline.PASS and not image_matches(
+                gamefile.published_path(args.machine, game.folder, game.name), entry.digest):
+            todo.append(name)
+            continue
+        kept[name] = entry
+    cap_hashes = {name: inputs_hash(args.machine, name, cap_tools) for name in todo}
     reuse = set() if args.full else {name for name in todo if snapshot_valid(args.machine, name, cap_hashes[name])}
     reused_note = f" ({len(reuse)} reusing snapshot)" if reuse else ""
     print(f"{args.machine}: {len(names) - len(todo) - len(errors)} unchanged, {len(todo)} to run{reused_note}, "
           f"{len(errors)} without their tapes in downloads/", flush=True)
-    results = {name: cache[name][1] for name in names if name in cache}
+    results = {name: entry.message for name, entry in kept.items()}
     results.update(errors)
-    kept = set(results) - set(todo)
     pool = concurrent.futures.ThreadPoolExecutor(args.workers)
     try:
         no_retry = run_batch(pool, args.machine, dos, todo, reuse, hashes, cap_hashes, path, results, kept)
         variants = [] if args.no_fix else msx.read_machine(msx.machine_path(args.machine)).variants
         again = [name for name in names if variants and name in kept and name not in errors and name not in no_retry
                  and results[name] != pipeline.PASS and not games[name].capture and name not in in_openmsx]
-        fixed = retry_variants(pool, args.machine, dos, again, hashes, cap_hashes, tools, cap_tools, path, results)
+        fixed = retry_variants(pool, args.machine, dos, again, tools, cap_tools, path, results, kept)
     except KeyboardInterrupt:
         pool.shutdown(wait=False, cancel_futures=True)
         stop_games()
@@ -424,7 +461,7 @@ def main():
               "goes on from them", file=sys.stderr)
         return 130
     pool.shutdown()
-    return write_report(path, names, results, kept, hashes, in_openmsx, in_snapcas, fixed)
+    return write_report(path, names, results, kept, in_openmsx, in_snapcas, fixed)
 
 
 if __name__ == "__main__":
