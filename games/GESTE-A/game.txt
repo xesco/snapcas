@@ -1,4 +1,14 @@
 # La Geste d'Artillac Cas A (1985) Infogrames
 cas GESTE-A.CAS
-sha1 b3d982a9e0a6061b1da20d4af197600d782a19b0
-url https://download.file-hunter.com/Games/MSX1/CAS/La%20Geste%20d%27Artillac%20Cas%20A%20(1985)%20Infogrames.zip
+
+# The first data tape holds chapters C1 through C6.
+side2 GESTE-B.CAS
+
+# Continue with chapters C7 through C12.
+side3 GESTE-C.CAS
+
+# Verify each original tape before capture.
+sha1 b3d982a9e0a6061b1da20d4af197600d782a19b0 ef040cce7711761c130d2c618bd46e42e66e02b9 149fb0767119931e204dee0df0f367b0c5849720
+
+# Select the matching archive members in playback order.
+url https://download.file-hunter.com/Games/MSX1/CAS/La%20Geste%20d%27Artillac%20Cas%20A%20(1985)%20Infogrames.zip https://download.file-hunter.com/Games/MSX1/CAS/La%20Geste%20d%27Artillac%20Cas%20B%20(1985)%20Infogrames.zip https://download.file-hunter.com/Games/MSX1/CAS/La%20Geste%20d%27Artillac%20Cas%20C%20(1985)%20Infogrames.zip

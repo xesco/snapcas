@@ -1,8 +1,18 @@
 # Wing Man (1985)(Enix)(ja)(Side A)[CLOAD + RUN]
 cas WING-MAA.CAS
 side2 WING-MAB.CAS
-sha1 679b21adf5dd874b24df35552327bdb0af793ab8 78b7007e08ef66a1c17c105de069919a63435cce
-url https://download.file-hunter.com/Games/MSX1/CAS/Wing%20Man%20(1985)(Enix)(ja)(Side%20A)%5BCLOAD%20%2B%20RUN%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Wing%20Man%20(1985)(Enix)(ja)(Side%20B)%5BCLOAD%20%2B%20RUN%5D.zip
+
+# Side C starts with WIN1 and also carries WINB and WIN3.
+side3 WING-MAC.CAS
+
+# Side D supplies WIN2 before the repeated WINB and WIN3 blocks.
+side4 WING-MAN.CAS
+
+# Verify each original tape before capture.
+sha1 679b21adf5dd874b24df35552327bdb0af793ab8 78b7007e08ef66a1c17c105de069919a63435cce 9b047d6c38979c83c083adf7932abadd90a495ce 4facd5ec40d7e2e2fa6bf49f4c1784254858a7b3
+
+# Select the matching archive members in playback order.
+url https://download.file-hunter.com/Games/MSX1/CAS/Wing%20Man%20(1985)(Enix)(ja)(Side%20A)%5BCLOAD%20%2B%20RUN%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Wing%20Man%20(1985)(Enix)(ja)(Side%20B)%5BCLOAD%20%2B%20RUN%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Wing%20Man%20(1985)(Enix)(ja)(Side%20C)%5BCLOAD%20%2B%20RUN%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Wing%20Man%20(1985)(Enix)(ja)(Side%20D)%5BCLOAD%20%2B%20RUN%5D.zip
 
 # The third program's line 10 is CLEAR 10,&H839F, which leaves it the stack that
 # an MSX1 needs and little more. The Philips NMS 8250's BASIC needs 160 free

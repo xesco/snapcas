@@ -1,0 +1,4 @@
+# Capture settings for sx2-extramapper-mcp.
+
+# Capture without RAM in slot 3-0 to keep the game clear of SX2RES.
+capture sx2-extramapper-noram30

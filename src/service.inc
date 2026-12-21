@@ -61,7 +61,7 @@ C_MODE    equ C_SEGS+SEGS_MAX   ; restorer: 1 for the manual tape of /M, 0 for t
                                 ; automatic tape (docs/internals/service-and-resident.md, The manual tape)
 T_SEGS    equ T0_CODE+SEGS_AT   ; restorer: the tape's segments
 T_SEGS_MAX equ 16               ; so the tape holds up to 256 KB
-T_PAGE    equ T_SEGS+T_SEGS_MAX ; the borrowed page's data, 6 bytes. Restorer:
+T_PAGE    equ T_SEGS+T_SEGS_MAX ; the borrowed page's data, 3 bytes. Restorer:
                                 ; DOS's mapper's slot in the page's bits of the
                                 ; slot register, at T_PAGE+2
 

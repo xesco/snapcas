@@ -110,11 +110,11 @@ The tail is 26 bytes of code written below the game's `SP` and completed by `bui
 
 ## SERVICE.BIN
 
-`tools/build.py` embeds the Z80 payload from `bin/SERVICE.BIN` for one or two sides and `bin/MULTI.BIN` for three or four. Both packages use the following layout and the same image format.
+`tools/build.py` reads `bin/SERVICE.BIN` for every image. Part 3 provides one tape service for one to four sides. Part 4 provides the compact fallback for one or two sides. The package version identifies the interface between the builder and the assembled code. The MSX restorer still uses the `SNAPCAS6` image format.
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | Version (`20`); `build.py` rejects any other version. |
+| 0 | 1 | Version (`21`); `build.py` rejects any other version. |
 | 1 | 1 | Part count (`9`). |
 | 2 | 4 × parts | `(offset, length)` table (16-bit LE each). |
 
@@ -123,7 +123,7 @@ The tail is 26 bytes of code written below the game's `SP` and completed by `bui
 | 0 | Tail (26 bytes). |
 | 1 | `T0` BIOS stubs (`19DDh`–`1B44h`), plus `t_s`/`t_c` sub-ROM `CALSLT` helpers and `t_res` resident hook. |
 | 2 | Page 3 service part (assembled at `FCE1h`–`FD7Eh`: 26-byte entries + data up to `E_STOP`, then 132-byte code block from `P3_CODE`). |
-| 3 | Code segment header, data tables, and tape routines (`0000h` up to tape start). |
+| 3 | Code segment header and routines. The builder appends the side table and tape data. |
 | 4 | `T0`-only tape service (`19DDh`–`1B44h`, no page 3 part). |
 | 5 | Resident call routines (`res3`, `resb`, `res3g`, `resbg`, `res3e`, `resbe`) and `sub0`. |
 | 6 | Sorted symbol table: `(value_u16, name_len_u8, ascii_name)`. |
@@ -144,13 +144,13 @@ The tail is 26 bytes of code written below the game's `SP` and completed by `bui
 | `00F0h` | `TAPOOF` | `19DDh` |
 | `0018h` | `OUTDO` | `1B45h` (first byte after tape code) |
 
-### Code segment header for one or two sides
+### Code segment header for one to four sides
 
 | Offset | Size | Field |
 |---|---|---|
 | `0000h` | 3 | Current tape position (24-bit byte offset from code segment start) |
-| `0003h` | 3 | Side 1 end (= Side 2 start) |
-| `0006h` | 3 | Side 2 end (= Side 1 end if single-sided) |
+| `0003h` | 3 | Padded end of the current side |
+| `0006h` | 3 | Padded end of the last side |
 | `0009h` | 3 | Side 1 start |
 | `000Ch` | 8 | CAS header (`1F A6 DE BA CC 13 7D 74`) |
 | `0014h` | 64 | Segment table (code segment + up to 63 tape segments, filled by restorer) |
@@ -158,24 +158,24 @@ The tail is 26 bytes of code written below the game's `SP` and completed by `bui
 | `0055h` | 2 | Border register source (`RG7SAV` `F3E6h` if valid at snapshot, else `0058h`) |
 | `0057h` | 1 | Frames per 0.1 s (`5` for 50 Hz, `6` for 60 Hz from ROM `002Bh` bit 7) |
 | `0058h` | 1 | Snapshot VDP R#7 |
-| `0059h` | 1 | Current side (`0` = Side 1, `1` = Side 2) |
+| `0059h` | 1 | Current side index (zero-based) |
 | `005Ah` | 2 | VDP R#1 source (`RG1SAV` `F3E0h` if valid at snapshot, else `005Ch`) |
 | `005Ch` | 1 | Snapshot VDP R#1 |
-| `005Dh` | 1 | `1` if tape has Side 2 |
+| `005Dh` | 1 | Number of sides (1–4) |
 | `005Eh` | 3 | Saved position while `TAPIN` scans for a header |
-| `0061h` | 3 | Side 1 end before padding |
-| `0064h` | 4 | Manual-tape restart address and `SP` after `GRAPH`/`CODE` |
-| `0068h` | — | Tape routines, then 8-byte-aligned tape data |
+| `0061h` | 3 | Current side end before padding |
+| `0064h` | 4 | Manual-tape restart address and `SP` after a rewind or side change |
+| `0068h` | — | Tape routines, then the side table and aligned tape data |
 
-### Three or four sides
+### Side table
 
-`MULTI.BIN` keeps the segment table and mode byte at `0014h` and `0054h`. The current side index at `0059h` is zero-based. The current side's padded and actual ends occupy `0003h` and `0061h`, and `0006h` holds the last padded end. The side count at `0064h` shifts the manual restart fields and tape routines one byte higher.
+`D_TABLE` follows the code at an eight-byte boundary. Each ten-byte record stores the side's start, end of data and padded end as three little-endian 24-bit offsets relative to the code segment, followed by its flash colour (3, 9, 7 or 13). Selecting a side copies its start and both ends into the header.
 
-`D_TABLE` follows the code. Each side occupies ten bytes in this table. The first nine bytes give its start, actual end and padded end as three little-endian 24-bit offsets relative to the code segment. The last byte gives the flash colour (3, 9, 7 or 13). The table rounds up to eight-byte alignment. Each normalized side ends with one to eight zero bytes to reach the next eight-byte boundary, including the final side. The reader skips this padding when turning the tape.
+The builder rounds the table size up to a multiple of eight bytes. A single side ends at the next eight-byte boundary, with no padding if already aligned. A snapshot taken exactly at an aligned end reserves eight bytes for the pending rewind. Multi-sided tapes reserve one to eight padding bytes after every side, including the last, so the reader can finish a data byte before turning or stopping the tape.
 
 ### Compact service
 
-In `T0`-only mode (`19DDh`), the segment table holds up to 16 tape segments and 6 borrowed-page bytes replace the manual-mode byte (saved `A8h`, page mask, DOS mapper slot bits, mapper port `FDh`/`FEh`, page high address byte, game's segment), so `t0m`'s header ends at offset `32h` (`1A0Fh`).
+In `T0`-only mode (`19DDh`), the segment table holds up to 16 tape segments. Three borrowed-page bytes follow (saved `A8h`, page mask and DOS mapper slot bits), then the saved VDP registers 7 and 1. Code begins at offset `29h` (`1A06h`). To fit the 360-byte BIOS region, the service stores the mapper port, page high byte, game segment, flash settings, current side and two-side flag in instruction operands. The builder locates these fields through the exported `t0m.D_*` symbols.
 
 ### Page 3 entry data (`xxF6h`–`xxFAh`)
 

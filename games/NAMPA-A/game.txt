@@ -1,4 +1,22 @@
 # Tokyo Nampa Street (ENIX, 1986) / NAMPA-A.CAS
 cas NAMPA-A.CAS
-sha1 480ee97312e65ed0a508b98f00deba9e9547d8ef
-url https://download.file-hunter.com/Games/MSX1/CAS/Tokyo%20Nampa%20Street%20(ENIX%2C%201986).zip
+
+# The loader selects SN=2 from the second member of the archive.
+side2 NAMPA-B.CAS
+
+# The next side supplies SN=3 and SN=5.
+side3 NAMPA-C.CAS
+
+# The last side supplies SN=4 and its follow-up files.
+side4 NAMPA-D.CAS
+
+# Verify each original tape before capture.
+sha1 480ee97312e65ed0a508b98f00deba9e9547d8ef 2adf59c507041bfe319c64b29ce5bed9585b3c74 b01ebb16da78ac1d3a668ea76798677f16ede53f 28261f1b272ece1521bf6003148880bfc0a82760
+
+# Select the matching archive members in playback order.
+url https://download.file-hunter.com/Games/MSX1/CAS/Tokyo%20Nampa%20Street%20(ENIX%2C%201986).zip https://download.file-hunter.com/Games/MSX1/CAS/Tokyo%20Nampa%20Street%20(ENIX%2C%201986).zip https://download.file-hunter.com/Games/MSX1/CAS/Tokyo%20Nampa%20Street%20(ENIX%2C%201986).zip https://download.file-hunter.com/Games/MSX1/CAS/Tokyo%20Nampa%20Street%20(ENIX%2C%201986).zip
+
+# S2 and S3 load into C08Bh-EDDFh and S41 reaches EFFFh. Keep the entries
+# at FCE1h and put their code above those loads, clear of FD09h-FD50h
+# and beyond the short input lines used by the game.
+service at FCE1 F5D0

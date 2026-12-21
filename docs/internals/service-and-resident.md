@@ -1,6 +1,6 @@
 # Tape Service & Resident Program Calls
 
-This document explains how `tools/build.py`, `tools/resident.py`, and the two service binaries serve multi-load tapes from mapper RAM and keep machine-resident programs (such as SX2RES) running during gameplay.
+This document explains how `tools/build.py`, `tools/resident.py`, and `bin/SERVICE.BIN` serve multi-load tapes from mapper RAM and keep machine-resident programs (such as SX2RES) running during gameplay.
 
 ## Tape service
 
@@ -9,7 +9,7 @@ Single-load games receive no tape service—the restored machine is identical to
 The service has three cooperating pieces (layouts in [FORMATS.md](../FORMATS.md#tape-service-tables)):
 - **`T0` (16 KB segment):** A RAM copy of BIOS page 0 (`rom.bin[0:4000h]`) whose tape routines at `19DDh`–`1B44h` are replaced with stubs from `SERVICE.BIN` part 1 (`00F3h` `STMOTR` is also repointed). `T0` intercepts any game or BASIC code that calls `00E1h`–`00F3h` through page 0.
 - **Page 3 part (158 bytes):** Lives in the game's page 3 RAM so it stays visible while page 0 switches between `T0`, the game's page 0 RAM, and the code segment. Holds 26 bytes of entry jumps + data (`xxE1h`–`xxFAh`) and a 132-byte code block (`tramp`, `tapiof`, `stmotr`, `e_run`, and the `sub` helper).
-- **Code segment + tape segments (up to 64 segments = 1 MB):** The code segment holds the 104-byte header (105 bytes with three or four sides), full `TAPION`/`TAPIN`/manual-tape routines, and the start of the tape; subsequent segments hold the rest of the tape. `TAPIN` preserves BIOS register contracts (including returning `B = 0`).
+- **Code segment + tape segments (up to 64 segments = 1 MB):** The code segment holds a 104-byte header, the `TAPION`, `TAPIN` and manual playback routines, a [side table](../FORMATS.md#side-table) and the start of the tape. Subsequent segments hold the rest of the tape. `TAPIN` preserves BIOS register contracts (including returning `B = 0`).
 
 During build, `tools/patches/tapecode.py` scans RAM pages and patches direct `CALL` instructions to `00E1h`, `00E4h`, `00E7h`, and `00F3h`, `LD HL,00E1h/00E4h; CALL` sequences, and `TAPION` stubs so they reach the page 3 entries (`xxE1h`–`xxF3h`), catching loaders that page out `T0`.
 
@@ -49,11 +49,11 @@ On machines where DOS's mapper and the MSX2/MSX2+ sub-ROM share one expanded slo
 
 Passing `/M` to `SNAPCAS.COM` sets the code segment's mode byte (`0054h`) to `1` (ignored in `T0` mode). `E_STOP` (`xxFAh`) tracks whether the virtual motor is stopped (initialized from snapshot `ppic` bit 4, and set by `TAPIOF`, `STMOTR`, or end-of-side). On the next `TAPION`, the service waits for a keypress—flashing the border (VDP R#7, restored from `RG7SAV` or snapshot R#7):
 - `RETURN` (yellow): resume playback (waits for key release so the game never sees `RETURN`; advances one side at a boundary and waits for a side selection at the final end).
-- `GRAPH` (green): rewind to Side 1 start and play.
-- `CODE` (red): jump to Side 2 start and play.
-- `CTRL+STOP`: abort with carry set.
+- `GRAPH` rewinds the current side and starts playback.
+- Shift + Left or Right selects the previous or next side and starts playback at its beginning.
+- `CTRL+STOP` aborts with carry set.
 
-With three or four sides, `MULTI.BIN` also reads row 8 for Shift + Left and Shift + Right, and checks Shift + GRAPH before GRAPH. The reader waits for key release before restarting the read. In automatic mode it polls at `TAPION` entry. After the last side, automatic searches return to Side 2. Manual selection wraps to Side 1. See [Tape keys](../PLAYING.md#tape-keys).
+All services check row 8 for the arrows when Shift is held and wait for key release after a selection. On two sides either arrow toggles sides. On one side both are ignored. In automatic mode the service polls at `TAPION` entry. After the last side, automatic searches return to Side 2 on multi-sided tapes. Manual selection wraps in both directions. See [Tape keys](../PLAYING.md#tape-keys).
 
 ## Resident program calls
 

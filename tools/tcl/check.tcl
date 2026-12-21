@@ -418,26 +418,24 @@ proc in_service_segment {} {
     set code [debug read memory $e_code]
     expr {$fc == $t0 || $fc == $code}
 }
-# Whether the tape is at its end: at most 7 bytes, a block's padding, between
-# the tape position and the tape's end in the code segment, whose number E_CODE
-# holds (src/tape.inc: D_POS, D_TOTAL). The code segment is read in page 1 of
-# DOS's mapper, through port FDh, at the two addresses of build.txt's cpos, 3
-# bytes each. That holds for a tape that was at its end at the snapshot. The
-# automatic tape that reaches its end after the restore goes back to a side's
-# start at once (src/tape.inc, wrap), so its position says nothing: the two
-# breakpoints of watch_part note that end instead.
+# cpos gives the addresses of D_POS and D_TOTAL in page 1 of DOS's
+# mapper, followed by the number of padding bytes after the last block.
+# Older builds recorded only the addresses and assumed up to seven bytes.
+# watch_part also detects automatic wrap when the position starts over.
 proc tape_read {} {
     if {[llength $::C(cpos)] == 0} { return 0 }
     set code [debug read memory [lindex $::C(part) 2]]
     lassign [slot_parts $::dosslot] ps ss
     set fd [debug read {MSX Memory Mapper I/O} 1]
     debug write ioports 0xFD $code
-    foreach name {pos total} address $::C(cpos) {
+    set padding [lindex $::C(cpos) 2]
+    if {$padding eq ""} { set padding 7 }
+    foreach name {pos total} address [lrange $::C(cpos) 0 1] {
         binary scan [with_slot $ps $ss 1 { debug read_block memory $address 3 }] cu* b
         set $name [expr {[lindex $b 0] | ([lindex $b 1] << 8) | ([lindex $b 2] << 16)}]
     }
     debug write ioports 0xFD $fd
-    expr {$total - $pos <= 7}
+    expr {$total - $pos <= $padding}
 }
 # Whether the CPU runs the code segment: page 0 selects DOS's mapper with the
 # segment that E_CODE holds.

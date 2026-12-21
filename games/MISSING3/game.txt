@@ -1,0 +1,10 @@
+# Missing In The Okhotsk - Scene 3 (1985)(Login Soft)(ja)
+
+# Use the SCENE3 loader to start this scene independently.
+cas MISSING3.CAS
+
+# Identify the original tape by its digest.
+sha1 4b37a507ecedf13c980efe14a43861352c9b2b8c
+
+# Fetch the archive containing this program.
+url https://download.file-hunter.com/Games/MSX1/CAS/Missing%20In%20The%20Okhotsk%20-%20Scene%203%20(1985)(Login%20Soft)(Tape%202%20-%20Side%20A)(ja)%5BBLOAD%27CAS-%27%2Cr%5D.zip

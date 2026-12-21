@@ -1,4 +1,14 @@
 # GOAL Part 1 (2019) (G.G.G. Software) [CLOAD + RUN]
 cas GOAL-PAR.CAS
-sha1 15c0a98af4b2c538a8e4a60f3b452b8a5b952f8d
-url https://download.file-hunter.com/Games/MSX1/CAS/GOAL%20Part%201%20(2019)%20(G.G.G.%20Software)%20%5BCLOAD%20%2B%20RUN%5D.zip
+
+# The instructions finish with CLOAD "Goal2" to start the match.
+side2 GOAL2.CAS
+
+# Verify each original tape before capture.
+sha1 15c0a98af4b2c538a8e4a60f3b452b8a5b952f8d a6e50c9afd2d67cf7925c9b5773d1de1a5844118
+
+# Select the matching archive members in playback order.
+url https://download.file-hunter.com/Games/MSX1/CAS/GOAL%20Part%201%20(2019)%20(G.G.G.%20Software)%20%5BCLOAD%20%2B%20RUN%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/GOAL%20Part%202%20(2019)%20(G.G.G.%20Software)%20%5BCLOAD%20%2B%20RUN%5D.zip
+
+# Match the case requested by line 1160 or BASIC searches the tape forever.
+patch side2:13 4F 41 4C > 6F 61 6C

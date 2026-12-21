@@ -8,21 +8,21 @@ Pass a machine name from the first column to `./snapcas.py snap`, `try`, or `syn
 
 | Machine | Model | RAM | Cartridges / DOS | Capture variants | Working games |
 |---|---|---|---|---|---|
-| `fsa1-mfrsd` * | Panasonic FS-A1 (MSX2) | 64 KB | MegaFlashROM SCC+ SD (Nextor) | `fsa1` | 1,545 |
-| `hb75p-carnivore2` | Sony HB-75P (MSX1) | 64 KB | Carnivore2 (Nextor) | `hb75p` | 1,546 |
-| `hb75p-mfrsd` | Sony HB-75P (MSX1) | 64 KB | MegaFlashROM SCC+ SD (stock flash) | `hb75p` | 1,545 |
-| `hbf700p-ram512k-msxdos2` * | Sony HB-F700P (MSX2) | 256 KB | 512 KB RAM, MSX-DOS 2 | `hbf700p-msxdos2`, `hbf700p-noexp0-ram512k-msxdos2`, `hbf700p-noexp0-msxdos2` | 1,545 |
-| `nms8245-ram512k-sunriseide` | Philips NMS 8245 (MSX2) | 128 KB | 512 KB RAM, Sunrise IDE (Nextor) | `nms8245` | 1,545 |
-| `nms8250-carnivore2` | Philips NMS 8250 (MSX2) | 128 KB | Carnivore2 (Nextor) | `nms8250` | 1,546 |
-| `phc28s-ram64k-carnivore2` | Sanyo PHC-28S (MSX1) | 16 KB | 64 KB RAM, Carnivore2 (Nextor) | `phc28s-ram64k`, `phc28s-empty-carnivore2` | 1,546 |
-| `sx2` * | SX-2 (MSX2+, FPGA) | 2048 KB | None (internal MegaSD, Nextor) | `sx2-noexp0` | 1,546 |
-| `sx2-extramapper-mcp` * | SX-2 (MSX2+, FPGA), Extra-Mapper + SX2RES | 6144 KB | None (internal MegaSD, Nextor) | `sx2-extramapper-noram30` | 1,546 |
-| `sx2-noexp0` * | SX-2 (MSX2+, FPGA), slot 0 unexpanded | 2048 KB | None (internal MegaSD, Nextor; inherits `sx2`) | — | 1,546 |
-| `vg8020-carnivore2` | Philips VG-8020 (MSX1) | 64 KB | Carnivore2 (Nextor) | `vg8020` | 1,546 |
-| `vg8020-sdmapper` * | Philips VG-8020 (MSX1) | 64 KB | SD Mapper v1 (Nextor) | `vg8020` | 1,545 |
-| `xp800-sdmapper` * | Gradiente Expert XP-800 (MSX1) | 64 KB | SD Mapper v1 (Nextor) | `xp800` | 1,545 |
+| `fsa1-mfrsd` * | Panasonic FS-A1 (MSX2) | 64 KB | MegaFlashROM SCC+ SD (Nextor) | `fsa1` | 1,560 |
+| `hb75p-carnivore2` | Sony HB-75P (MSX1) | 64 KB | Carnivore2 (Nextor) | `hb75p` | 1,561 |
+| `hb75p-mfrsd` | Sony HB-75P (MSX1) | 64 KB | MegaFlashROM SCC+ SD (stock flash) | `hb75p` | 1,560 |
+| `hbf700p-ram512k-msxdos2` * | Sony HB-F700P (MSX2) | 256 KB | 512 KB RAM, MSX-DOS 2 | `hbf700p-msxdos2`, `hbf700p-noexp0-ram512k-msxdos2`, `hbf700p-noexp0-msxdos2` | 1,560 |
+| `nms8245-ram512k-sunriseide` | Philips NMS 8245 (MSX2) | 128 KB | 512 KB RAM, Sunrise IDE (Nextor) | `nms8245` | 1,560 |
+| `nms8250-carnivore2` | Philips NMS 8250 (MSX2) | 128 KB | Carnivore2 (Nextor) | `nms8250` | 1,561 |
+| `phc28s-ram64k-carnivore2` | Sanyo PHC-28S (MSX1) | 16 KB | 64 KB RAM, Carnivore2 (Nextor) | `phc28s-ram64k`, `phc28s-empty-carnivore2` | 1,561 |
+| `sx2` * | SX-2 (MSX2+, FPGA) | 2048 KB | None (internal MegaSD, Nextor) | `sx2-noexp0` | 1,561 |
+| `sx2-extramapper-mcp` * | SX-2 (MSX2+, FPGA), Extra-Mapper + SX2RES | 6144 KB | None (internal MegaSD, Nextor) | `sx2-extramapper-noram30` | 1,561 |
+| `sx2-noexp0` * | SX-2 (MSX2+, FPGA), slot 0 unexpanded | 2048 KB | None (internal MegaSD, Nextor; inherits `sx2`) | — | 1,561 |
+| `vg8020-carnivore2` | Philips VG-8020 (MSX1) | 64 KB | Carnivore2 (Nextor) | `vg8020` | 1,561 |
+| `vg8020-sdmapper` * | Philips VG-8020 (MSX1) | 64 KB | SD Mapper v1 (Nextor) | `vg8020` | 1,560 |
+| `xp800-sdmapper` * | Gradiente Expert XP-800 (MSX1) | 64 KB | SD Mapper v1 (Nextor) | `xp800` | 1,560 |
 
-On 512 KB mapper setups (1,545 working games), only `RELICS` does not fit—it requires 33 free mapper segments.
+On 512 KB mapper setups (1,560 working games), only `RELICS` does not fit—it requires 33 free mapper segments.
 
 ## SX-2 configurations
 

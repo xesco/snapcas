@@ -57,9 +57,12 @@ def play_script(play, out):
         here = f"[debug read_block memory {sym('t0m.D_HEADER')} 8] eq [binary format H* {CAS_HEADER.hex()}]"
         entries = {"tapion": sym("t0m.tapion"), "tapin": sym("t0m.tapin")}
     else:
+        # Read the first side's fixed padded end from its table entry.
+        # The cached end follows the active side as play advances.
         # The code segment's routines, which T0's stubs and the entries in
         # page 3 both call, while mapper register FCh selects that segment.
         fields = {k: sym(f"D_{k.upper()}") for k in names}
+        fields["s1end"] = sym("D_TABLE") + 6
         here = f"[debug read {{MSX Memory Mapper I/O}} 0] == [debug read memory {sym('E_CODE')}]"
         entries = {"tapion": sym("tapion"), "tapin": sym("tapin")}
     entries = {name: (address, here) for name, address in entries.items()}
@@ -169,8 +172,8 @@ PLAYS = {
     # 958Bh jumps to the level that the level loader read.
     "gauntlet": ("gauntlet", ["space"] * 4 + ["fire"] * 15 + ["space"] * 8, 180,
                  {"level": 0x958B, "joy": 0xB3FD}),
-    # The same, with GRAPH and CODE held at the side 2 prompt.
-    "gauntlet-keys": ("gauntlet", ["space"] * 4 + ["fire"] * 15 + ["graph+code+space"] * 2, 180,
+    # The same, with SHIFT and Right held at the side 2 prompt.
+    "gauntlet-keys": ("gauntlet", ["space"] * 4 + ["fire"] * 15 + ["shift+right+space"] * 2, 180,
                       {"level": 0x958B}),
 }
 
@@ -210,20 +213,18 @@ class Loads(unittest.TestCase):
         values = self.plays["gauntlet"]
         self.assertGreater(values.get("joy", 0), 0, values)
         # Side 1 ends at 58,101 bytes, padded to 58,104, and side 2 adds
-        # 95,157.
+        # 95,157 data bytes plus 3 padding bytes.
         self.assertEqual(values["s1end"], values["start"] + 58104)
-        self.assertEqual(values["total"], values["s1end"] + 95157)
+        self.assertEqual(values["total"], values["s1end"] + 95160)
         self.assertGreater(values["pos"], values["s1end"], values)
         self.assertLess(values["pos"], values["total"], values)
         self.assertEqual(values.get("level"), 1, values)
         # The turn-over to side 2 shows light red.
         self.assertEqual((values.get("colour3"), values.get("colour9")), (0, 1), values)
 
-    def test_graph_and_code_show_their_border_colours(self):
+    def test_shift_right_selects_side_two_once(self):
         values = self.plays["gauntlet-keys"]
-        # One TAPION reads both keys: GRAPH, light green, side 1's start, then
-        # CODE, light red, side 2's start, where the level loads from.
-        self.assertEqual(values.get("colour3"), 1, values)
+        self.assertEqual(values.get("colour3"), 0, values)
         self.assertEqual(values.get("colour9"), 1, values)
         self.assertEqual(values.get("level"), 1, values)
         self.assertGreater(values["pos"], values["s1end"], values)
@@ -666,6 +667,7 @@ GUARDS = {
     "guard-side1": (0, 32, True, "more"),
     "guard-side2": (0, 32, True, "block"),
     "guard-on-side2": (0, 8, True, "block"),
+    "guard-one-left": (0, 31, True, None),
 }
 
 
@@ -738,6 +740,10 @@ class Guard(unittest.TestCase):
     def test_a_write_before_the_last_byte_of_side_2_fails_point_2(self):
         # The game reads 8 bytes of side 2's block of 32, and then writes.
         support.assert_fails(self, self.restored["guard-on-side2"], 2,
+                             "the game writes FCE1h, in the tape service's part of page 3, from C0")
+
+    def test_one_unread_byte_is_not_padding(self):
+        support.assert_fails(self, self.restored["guard-one-left"], 2,
                              "the game writes FCE1h, in the tape service's part of page 3, from C0")
 
     def test_the_services_own_writes_during_the_games_tape_calls_do_not_count(self):
@@ -937,7 +943,7 @@ class TapeServiceEdgeCases(unittest.TestCase):
     def test_pad_ctrl_stop_and_tapion_graph_with_motor_on(self):
         svc = support.service()
         sy = support.symbols("service")
-        code = svc.parts["code"]
+        code = svc.parts["code"] + bytes(24)  # two side records, aligned
         start = len(code)
         seg = 8
         out = os.path.join(WORK, "tape_edges.txt")
@@ -966,7 +972,13 @@ proc setup_tape {{tape_hex pos s1real s1end total mode stop_flag}} {{
     debug write memory {sy["D_SEGS"]} {seg}
     debug write memory {sy["D_MODE"]} $mode
     debug write memory {sy["D_FRAMES"]} 1
-    debug write memory {sy["D_TWO"]} 1
+    debug write memory {sy["D_COUNT"]} 2
+    # Fill in the start, data end, padded end and colour for each side.
+    set row {sy["D_TABLE"]}
+    foreach value [list {start} $s1real $s1end 3 $s1end $total $total 9] size {{3 3 3 1 3 3 3 1}} {{
+        debug write_block memory $row [string range [binary format i $value] 0 [expr {{$size - 1}}]]
+        incr row $size
+    }}
     debug write memory {sy["D_SIDE"]} 0
     debug write_block memory {sy["D_BORDER"]} [binary format s {sy["D_VDP7"]}]
     debug write_block memory {sy["D_SCREEN"]} [binary format s {sy["D_VDP1"]}]
@@ -1039,7 +1051,7 @@ debug set_bp {sy["wait"]} {{$::stage == 2 && [debug read {{MSX Memory Mapper I/O
 debug set_bp {sy["tapin.stop_c"]} {{$::stage == 2 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{
     keymatrixup 6 0x02; keymatrixup 7 0x10
 }}}}
-debug set_bp {sy["side_a"]} {{$::stage == 3 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{
+debug set_bp {sy["select_side"]} {{$::stage == 3 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{
     incr ::side_a_calls
 }}}}
 debug set_bp {sy["release"]} {{$::stage == 3 && [debug read {{MSX Memory Mapper I/O}} 0] == {seg}}} {{safe {{

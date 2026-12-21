@@ -1,0 +1,4 @@
+# Capture settings for nms8245-ram512k-sunriseide.
+
+# Use the variant that leaves room for the restore stack below SP (0006h).
+capture nms8245

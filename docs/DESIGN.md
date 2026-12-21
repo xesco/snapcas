@@ -51,7 +51,7 @@ flowchart LR
 | **Capture variants (`machines/capture/`)** | Some loaders trip over a disk cartridge or expanded slot 0 that the running game never touches again; capturing without it lets the image run cleanly on the full machine. |
 | **Watch-based slot patching during capture** | Watching live `OUT (0A8h),A` / `WSLREG` writes patches only executed code, avoiding false positives in data or checksummed blocks. |
 | **Tape service only for multi-load games** | Single-load games run with zero resident overhead and keep their exact captured memory map. |
-| **Automatic tape by default, `/M` manual mode optional** | Most players want hands-off loading; `/M` supports games with explicit stop/rewind prompts. `GRAPH` (Side A) and `CODE` (Side B) avoid keys games and BASIC read; `RETURN` waits for key release before resuming. |
+| **Automatic tape by default, `/M` manual mode optional** | Automatic loading handles ordinary play. In both modes, `GRAPH` rewinds the current side and Shift + Left or Right selects a side. In `/M`, `RETURN` resumes a stopped tape. |
 | **Reboot/crash detection rather than banning all resets** | Some loaders intentionally reset the MSX to start a RAM-resident ROM image; point 3 checks where the machine ends up (DOS/boot screen, `RST 38h` flood, or wrapped `SP`). |
 
 ## Limits

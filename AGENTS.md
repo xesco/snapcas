@@ -118,7 +118,7 @@ Add the machine to [docs/MACHINES.md](docs/MACHINES.md#supported-machines) and u
 ```sh
 make games MACHINE=<machine>
 ```
-Runs all 1,546 games (~30 min), auto-retrying capture variants and writing `capture` lines into `<machine>.txt` (`FIX=0` disables retry). Do not edit `bin/` or `tools/` mid-run (hash changes trigger full rebuilds). Fix remaining failures, then update the working-games count in [docs/MACHINES.md](docs/MACHINES.md#supported-machines).
+Runs all 1,561 games (~30 min), auto-retrying capture variants and writing `capture` lines into `<machine>.txt` (`FIX=0` disables retry). Do not edit `bin/` or `tools/` mid-run (hash changes trigger full rebuilds). Fix remaining failures, then update the working-games count in [docs/MACHINES.md](docs/MACHINES.md#supported-machines).
 
 ## Add a game
 

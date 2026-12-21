@@ -1,0 +1,4 @@
+# Capture settings for sx2.
+
+# Keep page 0 of the DOS mapper free for the T0 tape service.
+capture sx2-noexp0

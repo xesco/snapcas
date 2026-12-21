@@ -193,7 +193,7 @@ t_banner:   db "SNAPCAS.COM version ",VERSION,13,10
 t_usage:    db "Usage: SNAPCAS <game> [/M]",13,10
             db "Restores <game>.SNP, a snapcas image.",13,10
             db "/M: the tape moves only with RETURN,",13,10
-            db "GRAPH or CODE.",13,10,"$"
+            db "GRAPH or SHIFT + LEFT/RIGHT.",13,10,"$"
 t_manual:   db ": /M does not work with this image,",13,10
             db "so the tape stays automatic",13,10,"$"
 t_ext:      db ".SNP$"

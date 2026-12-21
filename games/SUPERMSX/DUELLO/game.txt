@@ -1,0 +1,14 @@
+# Duello (Super MSX n.6, novembre 1987, side B)
+
+# Side B of issue 6 holds four programs with separate loaders.
+cas SUPER6B.CAS
+
+# Identify the original tape by its digest.
+sha1 ccdfd8acc6e86637f84610cca4425e01f070615b
+
+# Fetch the archive containing this program.
+url https://download.file-hunter.com/Games/MSX1/CAS/Super%20MSX%20n.6%20(novembre%201987)%20-%20cas_6.zip
+
+# The DUELLO BASIC intro starts at line 120 with only DATA. Start the
+# first LOADER on the tape directly, before the other games' loaders.
+start LOADER

@@ -1,0 +1,13 @@
+# Part 2 uses the same interpreter as THE-ELVE, 370 bytes earlier on tape.
+
+# Select RAM in slot 3-0 during the interrupt handler's call to B010h, as on tape 1.
+patch side1:D345 FF FF FF FF FF FF FF FF FF FF FF FF FF > 3A FF FF F5 AF 32 FF FF CD 10 B0 F1 C9
+
+# Route the handler through the helper at CFA6h.
+patch side1:D2BC CD 10 B0 > CD A6 CF
+
+# Restore the previous subslot before switching back to the BIOS.
+patch side1:D2BF 3A 08 B0 D3 A8 32 BE CF 00 00 > 2F 32 FF FF 3A 08 B0 D3 A8 00
+
+# Leave page 0 of the DOS mapper available to the restorer.
+capture sx2-noexp0

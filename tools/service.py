@@ -6,8 +6,7 @@ import paths
 from resident import BuildError, TAIL_SIZE
 
 SERVICE = os.path.join(paths.BIN, "SERVICE.BIN")
-MULTI_SERVICE = os.path.join(paths.BIN, "MULTI.BIN")
-SERVICE_VERSION = 20
+SERVICE_VERSION = 21
 # The image's mark without its last character, the format's number, which is
 # SERVICE.BIN's symbol IMAGE_FORMAT (src/service.inc).
 MARK = b"SNAPCAS"

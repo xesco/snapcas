@@ -1,0 +1,13 @@
+# Part 2 uses the same interpreter as THE-ELVE, 370 bytes earlier on tape.
+
+# Select BASIC in pages 0 and 1 through slot 0's subslot register.
+patch side1:D28F 3A 08 B0 D3 A8 > 3E 50 32 FF FF
+
+# Switch back to the interpreter's RAM in subslot 0-1.
+patch side1:D29A 3A 09 B0 D3 A8 > 3E 55 32 FF FF
+
+# Start the interpreter with the same RAM visible in all four pages.
+patch side1:D2DA 3A 09 B0 D3 A8 > 3E 55 32 FF FF
+
+# Call the resident routine from H.KEYI while the interpreter waits in BASIC.
+patch page3:3D9A C9 C9 C9 > CD 29 FD

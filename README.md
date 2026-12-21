@@ -2,7 +2,7 @@
 
 Play MSX cassette games straight from a disk or SD card—no tape deck needed. `snapcas` loads a `.CAS` tape inside `openMSX` configured to match your real MSX, snapshots the running game into a single `.SNP` image, and restores it on real hardware with `SNAPCAS.COM`.
 
-It ships definitions for **1,546 games** across **13 MSX configurations**, and works with your own `.CAS` files too. Most tapes download on demand from [File-Hunter](https://download.file-hunter.com). [Cita and Double Dragon FX4](docs/CLI.md#cita-and-double-dragon-fx4) use other sources.
+It ships definitions for **1,561 games** across **13 MSX configurations**, and works with your own `.CAS` files too. Most tapes download on demand from [File-Hunter](https://download.file-hunter.com). [Cita and Double Dragon FX4](docs/CLI.md#cita-and-double-dragon-fx4) use other sources.
 
 ## How it works
 
@@ -10,7 +10,7 @@ Cassette loaders frequently break on modern MSX setups because cartridge slot or
 
 - **Hardware-accurate capture:** Runs each loader in `openMSX` with your exact MSX model, RAM layout, and cartridges, applying per-game and per-machine patches when needed.
 - **Built-in virtual tape:** Packs up to four cassette sides into the `.SNP` file so multi-load games keep loading levels from RAM.
-- **Keyboard tape control:** Use [tape keys](docs/PLAYING.md#tape-keys) to rewind or switch sides. On three- and four-side images, Shift + ← and Shift + → select the previous and next sides.
+- **Keyboard tape control:** Use `GRAPH` to rewind the current side and `Shift + ←` or `Shift + →` to switch sides. See [tape keys](docs/PLAYING.md#tape-keys) and [how to update existing images](docs/PLAYING.md#updating-existing-images).
 - **Automated check:** Restores every image in `openMSX` and verifies state, memory safety, stability, and BASIC output before writing the final `.SNP`.
 
 ## Requirements
@@ -51,7 +51,7 @@ git clone https://github.com/xesco/snapcas.git
 
 This walkthrough builds *Gauntlet* for a Sanyo PHC-28S (`phc28s-ram64k-carnivore2`) and launches it on hardware. On Windows, use `py snapcas.py` instead of `./snapcas.py`.
 
-1. **Install `snapcas`** — clone the repo or download a release zip (which includes prebuilt `bin/SNAPCAS.COM`, `bin/SERVICE.BIN` and `bin/MULTI.BIN`) from the [latest release](https://github.com/xesco/snapcas/releases/latest):
+1. **Install `snapcas`** — clone the repo or download a release zip (which includes prebuilt `bin/SNAPCAS.COM` and `bin/SERVICE.BIN`) from the [latest release](https://github.com/xesco/snapcas/releases/latest):
 
    ```sh
    git clone https://github.com/xesco/snapcas.git

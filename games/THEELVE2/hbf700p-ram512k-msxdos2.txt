@@ -1,0 +1,4 @@
+# Capture settings for hbf700p-ram512k-msxdos2.
+
+# Keep page 0 of the DOS mapper free for the T0 tape service.
+capture hbf700p-noexp0-msxdos2

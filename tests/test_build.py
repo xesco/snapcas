@@ -221,7 +221,7 @@ class Synthetic(unittest.TestCase):
         ram = {"3-x-1-2": bytes(build.PAGE), "3-x-2-5": bytes(build.PAGE), "3-x-3-5": bytes(build.PAGE)}
         snap = support.snapshot(support.temp(self), shared=True, service=True, pc="1234")
         self.assertEqual(sorted(os.listdir(os.path.join(snap, "ram"))), sorted(name + ".bin" for name in ram))
-        header, data, _, _, checked = build.build(Snapshot(snap), SERVICE, self.game())
+        header, data, _, _, checked = build.build(Snapshot(snap), SERVICE, self.game(), support.BASIC_TAPE)
         h, s = support.Header(header), build.read_service(SERVICE)
         self.assertEqual(h.records[:2], [(s["REC_MAPPER"], 3, 1, 2), (s["REC_MAPPER"], 3, 2, 5)])
         self.assertEqual([r[0] for r in h.records].count(s["REC_MAPPER"]), 2)
@@ -277,7 +277,7 @@ class Synthetic(unittest.TestCase):
         page0[0x100:0x100 + len(self.STUB)] = self.STUB
         snap = self.snapshot({"1-x-0-x": bytes(page0), "3-x-3-0": bytes(build.PAGE)}, a8="C1", sp="F000", service="1",
                         **{"mapper3-x": "20"})
-        header, data, _, scanned, _ = build.build(Snapshot(snap), SERVICE, self.game())
+        header, data, _, scanned, _ = build.build(Snapshot(snap), SERVICE, self.game(), support.BASIC_TAPE)
         h = support.Header(header)
         self.assertEqual((h["H_FLAGS"], h["H_PLACES"], h.places), (0, 0, []))
         self.assertIn("page0:0100 11 E1 00 D5 11 D9 CD D5 > 11 E1 FC D5 11 D9 CD D5  stub of TAPION\n", scanned)
@@ -361,7 +361,7 @@ class ResidentCall(unittest.TestCase):
         with open(os.path.join(snap, "rom.bin"), "r+b") as f:
             f.seek(0x38)
             f.write(bytes([0xC3, 0x3C, 0x0C]))
-        return build.build(Snapshot(snap), SERVICE, game or a_game(), resident=self.RESIDENT)
+        return build.build(Snapshot(snap), SERVICE, game or a_game(), support.BASIC_TAPE, resident=self.RESIDENT)
 
     def t0(self, header, data):
         h, s = support.Header(header), build.read_service(SERVICE)
@@ -939,6 +939,16 @@ class Service(unittest.TestCase):
         self.snapshot = Snapshot(support.snapshot(support.temp(self), **dict({"service": True}, **options)))
         return build.build(self.snapshot, SERVICE, game or a_game(), side1, side2, patch_lines)
 
+    def test_snapshot_at_the_aligned_end_of_a_single_tape(self):
+        side = support.cas_file(bytes(8))
+        built = self.built(side1=side, tapepos="000010")
+        service = support.service()
+        code = built.data[4]
+        pos, total = (int.from_bytes(code[at:at + 3], "little")
+                      for at in (service["D_POS"], service["D_TOTAL"]))
+        self.assertEqual(total - pos, 8)
+        self.assertIn(f"cpos {0x4000 + service['D_POS']} {0x4000 + service['D_TOTAL']} 8\n", built.facts)
+
     def test_four_sides_use_24_bit_positions_and_the_current_sides_bounds(self):
         game = a_game(side2="B.CAS", side3="C.CAS", side4="D.CAS")
         # A long aligned side needs eight padding bytes. Resume on side 3.
@@ -947,10 +957,7 @@ class Service(unittest.TestCase):
         snap = Snapshot(support.snapshot(support.temp(self), service=True, tapeside="3", tapepos="010020"))
         built = build.build(snap, SERVICE, game, *sides[:2], extra_sides=sides[2:])
         code = b"".join(built.data[4:])
-        service = build.read_service(build.MULTI_SERVICE)
-        self.assertEqual(service.mark, support.service().mark)
-        self.assertEqual(len(service.parts["page3"]), len(support.service().parts["page3"]))
-        self.assertEqual(support.symbols("multi")["D_MODE"], support.symbols("service")["D_MODE"])
+        service = support.service()
         self.assertEqual(code[service["D_SIDE"]], 2)
         self.assertEqual(code[service["D_COUNT"]], 4)
         table = service["D_TABLE"]
@@ -992,7 +999,8 @@ class Service(unittest.TestCase):
         # the tape after the service's code, with its positions.
         t0, code = built.data[3], built.data[4]
         self.assertEqual(t0[s["T0_CODE"]:s["T0_END"]], s.parts["stubs"])
-        start = len(s.parts["code"])
+        self.assertEqual(code[s["D_COUNT"]], 1)
+        start = s["D_TABLE"] + 16
         self.assertEqual(code[start:start + len(support.BASIC_TAPE)], support.BASIC_TAPE)
         # The tape ends at a multiple of 8 bytes.
         end = start + len(support.BASIC_TAPE) + -len(support.BASIC_TAPE) % 8
@@ -1009,7 +1017,8 @@ class Service(unittest.TestCase):
         self.assertEqual(part[:s["E_FC"] - s["E_ENTRY"]], s.parts["page3"][:s["E_FC"] - s["E_ENTRY"]])
         self.assertEqual((part[s["E_FC"] - s["E_ENTRY"]], part[s["E_STOP"] - s["E_ENTRY"]]), (0x07, 1))
         self.assertIn(f"part {s['E_ENTRY']} {s['e_sp'] - 1} {s['E_CODE']} 0\n", built.facts)
-        self.assertIn(f"cpos {0x4000 + s['D_POS']} {0x4000 + s['D_TOTAL']}\n", built.facts)
+        padding = -len(support.BASIC_TAPE) % 8
+        self.assertIn(f"cpos {0x4000 + s['D_POS']} {0x4000 + s['D_TOTAL']} {padding}\n", built.facts)
         # The code segment's two jumps at the tape's end, which follow each
         # other in the service's wrap.
         self.assertIn(f"ended {s['wrap.one']} {s['wrap.two']}\n", built.facts)

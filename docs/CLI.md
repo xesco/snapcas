@@ -117,6 +117,8 @@ Copies `bin/SNAPCAS.COM` and every built image under `images/<machine>/` to the 
 | Compilation game | `SNAPCAS/<letter>/<COLLECTION>/<GAME>.SNP` |
 | Custom game | `SNAPCAS/CUSTOM/<GAME>.SNP` |
 
+Tape controls are part of each `.SNP` image. After a [tape control update](PLAYING.md#updating-existing-images), run `snap` for each affected game before syncing. `sync` copies existing builds without rebuilding them.
+
 `sync` copies only new or changed files. It reserves a free 8.3 name ending in `.$$$` in the destination folder, flushes the temporary copy and compares it byte for byte before replacing the old file. It reads the final copy back too.
 
 Existing `.$$$` files and unrelated images stay on the card. On macOS, `sync` removes AppleDouble metadata files beside its copies. It stops before copying if the destination is named `SNAPCAS` or `BIN`, or if two images would go to the same path.

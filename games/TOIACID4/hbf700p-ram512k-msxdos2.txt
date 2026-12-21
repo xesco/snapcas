@@ -1,0 +1,4 @@
+# Capture settings for hbf700p-ram512k-msxdos2.
+
+# Use the variant that leaves room for the restore stack below SP (1B96h).
+capture hbf700p-noexp0-ram512k-msxdos2

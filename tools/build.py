@@ -6,8 +6,7 @@ Usage: build.py <game> <machine> --tapes <dir> [--service <file>]
 
 <game> and <machine> are as for capture.py. The image, <GAME>.SNP, scan.txt and
 build.txt go to the game's work folder (gamefile.out_folder). --service names
-the service binary to use. The default is bin/MULTI.BIN for three or four
-sides and bin/SERVICE.BIN otherwise. --capture names the capture
+the service binary to use. The default is bin/SERVICE.BIN. --capture names the capture
 variant that capture.py's --capture gave, in place of the game file's capture
 line.
 
@@ -47,7 +46,7 @@ from resident import (  # noqa: E402
     ram_ranges,
     rescall_kind,
 )
-from service import MARK, MULTI_SERVICE, PARTS, SERVICE, SERVICE_VERSION, Service, read_service  # noqa: E402
+from service import MARK, PARTS, SERVICE, SERVICE_VERSION, Service, read_service  # noqa: E402
 from snapshot import PAGE, Snapshot, SnapshotError  # noqa: E402
 
 ROOT = paths.ROOT
@@ -633,8 +632,8 @@ class Image(ResidentMixin):
 
     def write_positions(self, data, start, pos, real, padded, total):
         """Write 24-bit positions relative to the code segment. The two
-        cached ends describe side 1 for the original service and the active
-        side for the multi-side service. T0 omits the unpadded end."""
+        cached ends describe the active side in the code segment
+        and side 1 in T0. T0 omits the unpadded end."""
         values = {"D_POS": pos, "D_S1END": start + padded, "D_TOTAL": start + total, "D_START": start}
         if not self.mode.t0:
             values["D_S1REAL"] = start + real
@@ -644,9 +643,9 @@ class Image(ResidentMixin):
             at = self.field(name)
             data[at:at + 3] = value.to_bytes(3, "little")
 
-    def write_flash(self, data, t0, side, two_sides):
+    def write_flash(self, data, t0, side, count):
         """The flash's data in the service's data in data, with the side that
-        the tape is on and whether it has two. The flash restores VDP registers
+        the tape is on and the side count. The flash restores VDP registers
         7 and 1 from RG7SAV and RG1SAV when the game keeps them, and otherwise
         from the snapshot's values. It counts 0.1 second of frames, at the rate
         of bit 7 of the ROM's byte 002Bh, in t0: 50 Hz when set."""
@@ -654,9 +653,10 @@ class Image(ResidentMixin):
         vdp7, vdp1 = self.snapshot.num("vdp7"), self.snapshot.num("vdp1")
         border = RG7SAV if self.p3.data[RG7SAV & 0x3FFF] == vdp7 else self.field("D_VDP7")
         screen = RG1SAV if self.p3.data[RG1SAV & 0x3FFF] == vdp1 else self.field("D_VDP1")
+        count_field = ("D_TWO", count - 1, 1) if self.mode.t0 else ("D_COUNT", count, 1)
         for name, value, size in (("D_BORDER", border, 2), ("D_FRAMES", 5 if pal else 6, 1), ("D_VDP7", vdp7, 1),
                                   ("D_SIDE", side, 1), ("D_SCREEN", screen, 2), ("D_VDP1", vdp1, 1),
-                                  ("D_TWO", 1 if two_sides else 0, 1)):
+                                  count_field):
             at = self.field(name)
             data[at:at + size] = value.to_bytes(size, "little")
 
@@ -682,14 +682,13 @@ class Image(ResidentMixin):
                 block[service["E_STOP"] - first] = (self.snapshot.num("ppic") >> 4) & 1
             self.p3.data[first & 0x3FFF:(first & 0x3FFF) + len(block)] = block
 
-    def write_multi(self, stream, t0, sides):
-        """Add the side table and normalized tapes. Every side ends with
-        padding, even the last one, so TAPIN can finish its last data byte
-        before an automatic rewind or a manual stop."""
+    def write_sides(self, stream, t0, sides):
+        """Append one record per side followed by the normalized tape data.
+        Multi-sided tapes reserve padding for TAPIN to return FFh at a turn.
+        A single tape wraps as soon as it reaches the aligned end."""
         table = self.field("D_TABLE")
         if table != len(stream):
             raise BuildError("the side table must follow the tape service code")
-        stream[self.field("D_COUNT")] = len(sides)
         # Each row holds three little-endian 24-bit offsets and a VDP colour.
         stream += bytes((10 * len(sides) + 7) // 8 * 8)
         start = len(stream)
@@ -700,7 +699,11 @@ class Image(ResidentMixin):
                 raise BuildError(f"side{n + 1} needs at least one standard block for the tape service")
             first = start + offset
             real = first + len(data)
+            # A snapshot taken exactly at EOF needs room for its position
+            # before the reader wraps, even on a single aligned tape.
             end = first + tape.side2_start(len(data))
+            if len(sides) == 1 and pos != real:
+                end = (real + 7) & ~7
             if end > 0xFFFFFF:
                 raise BuildError("tape position does not fit 24 bits")
             stream += data + bytes(end - real)
@@ -710,34 +713,37 @@ class Image(ResidentMixin):
                 selected = n, real, end
         if selected is None:
             raise BuildError("the snapshot's tape position is outside the supplied sides")
+        # Point 2 protects the service until the last data byte, excluding
+        # only the final side's actual padding (which can be eight bytes).
+        self.final_padding = end - real
         index, real, end = selected
         self.write_positions(stream, start, pos, real - start, end - start, len(stream) - start)
-        self.write_flash(stream, t0, index, True)
+        self.write_flash(stream, t0, index, len(sides))
 
     def service_segments(self, sides):
         """T0, then the code segment and tape as 16 KB blocks. The compact
         T0 service has no separate code segment."""
         service, t0_mode = self.service, self.mode.t0
         t0 = self.build_t0()
-        stream = bytearray() if t0_mode else bytearray(service.parts["code"])
-        if self.program and not t0_mode:
-            self.write_call(stream, "resc", self.program)
-        if len(sides) > 2:
-            self.write_multi(stream, t0, sides)
+        # The builder supplies an empty second side for single-sided tapes.
+        if len(sides) == 2 and not sides[1]:
+            sides = sides[:1]
+        if t0_mode:
+            if len(sides) > 2:
+                raise BuildError("T0 supports at most two sides")
+            side2 = sides[1] if len(sides) == 2 else b""
+            data, real, end = tape.both_sides(sides[0], side2)
+            stream = bytearray(data)
+            pos = self.snapshot.num("tapepos")
+            self.write_positions(t0, 0, pos, real, end, len(data))
+            side = 1 if side2 and pos >= end else 0
+            self.write_flash(t0, t0, side, len(sides))
+            self.write_borrowed(t0)
         else:
-            side1, side2 = sides
-            start = len(stream)
-            data_bytes, real, side1_end = tape.both_sides(side1, side2)
-            stream += data_bytes
-            # The service's data is at the start of T0's code in that mode, and
-            # otherwise at the start of the code segment.
-            data = t0 if t0_mode else stream
-            pos = start + self.snapshot.num("tapepos")
-            self.write_positions(data, start, pos, real, side1_end, len(data_bytes))
-            side = 1 if side2 and pos >= start + side1_end else 0
-            self.write_flash(data, t0, side, bool(side2))
-            if t0_mode:
-                self.write_borrowed(t0)
+            stream = bytearray(service.parts["code"])
+            if self.program:
+                self.write_call(stream, "resc", self.program)
+            self.write_sides(stream, t0, sides)
         stream += bytes(-len(stream) % PAGE)
         segs_max = service["T_SEGS_MAX" if t0_mode else "SEGS_MAX"]
         if len(stream) // PAGE > segs_max:
@@ -851,7 +857,7 @@ class Image(ResidentMixin):
                 lines.append(f"partcode {service['P3_CODE']} {service['e_sp'] - 1}")
             else:
                 lines.append(f"part {first} {service['e_sp'] - 1} {service['E_CODE']} {segment}")
-            lines.append(f"cpos {0x4000 + service['D_POS']} {0x4000 + service['D_TOTAL']}")
+            lines.append(f"cpos {0x4000 + service['D_POS']} {0x4000 + service['D_TOTAL']} {self.final_padding}")
             lines.append(f"ended {service['wrap.one']} {service['wrap.two']}")
             if self.sub0_at is not None:
                 size = len(service.parts["call"]) - service["sub0"]
@@ -882,11 +888,7 @@ def build(snapshot, service_path, game, side1=b"", side2=b"", patch_lines=(), fi
     blocks = [tape.read(name, data) if data else [] for name, data in zip(names, raw)]
     check_unread(state, blocks, names, game.service == "no")
     sides = tuple(tape.service(side) for side in blocks)
-    if len(sides) > 2 and service_path == SERVICE:
-        service_path = MULTI_SERVICE
     service = read_service(service_path)
-    if ("D_TABLE" in service.symbols) != (len(sides) > 2):
-        raise BuildError("use MULTI.BIN for three or four sides and SERVICE.BIN for one or two")
     ranges = patch_pages(patch_lines, snapshot)
 
     image = Image(snapshot, service, game)

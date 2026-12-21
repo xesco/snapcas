@@ -1,0 +1,10 @@
+# Echec (1985)(Loriciels)(en)(Side B - Game)(GDX)
+
+# Load the game from side B. ECHECEN starts the library.
+cas ECHECGDX.CAS
+
+# Identify the original tape by its digest.
+sha1 d0bc8c646e9b9ff311b4396bcecd4eb81d448274
+
+# Fetch the archive containing this program.
+url https://download.file-hunter.com/Games/MSX1/CAS/Echec%20(1985)(Loriciels)(en)%5BSide%20B%20-%20Game)%5BFixed%20%26%20Translated%20by%20GDX%2C%20MSX1%20Only%5D%5BRUN%27CAS-%27%2Cr%5D.zip

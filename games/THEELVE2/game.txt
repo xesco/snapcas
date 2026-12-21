@@ -1,0 +1,10 @@
+# The Elves of Maroland - Part 2 (2024)(Kame Soft)
+
+# Part 2 boots separately and asks for the password from the first tape.
+cas THE-ELOF.CAS
+
+# Identify the original tape by its digest.
+sha1 7f5ae7b4eddfd980fc40fd1e87f02f662064f3e2
+
+# Fetch the archive containing this program.
+url https://download.file-hunter.com/Games/MSX1/CAS/The%20Elves%20of%20Maroland%20(2024)(Kame%20Soft)%5BTape%202%5D.zip

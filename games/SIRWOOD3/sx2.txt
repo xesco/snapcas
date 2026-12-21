@@ -1,0 +1,4 @@
+# Capture settings for sx2.
+
+# Capture with slot 0 unexpanded so page 3 stays in RAM.
+capture sx2-noexp0

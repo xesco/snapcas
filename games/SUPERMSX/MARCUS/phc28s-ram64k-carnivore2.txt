@@ -1,0 +1,16 @@
+# Marcus needs RAM in all four pages while the tape loader runs.
+
+# Use the unexpanded RAM cartridge in slot 1 and internal page 3 in slot 0.
+capture phc28s-ram64k
+
+# Select slot 1 in pages 0 to 2 instead of copying the internal slot.
+patch side1:1701C E6 C0 47 0F 0F B0 0F > 3E 15 D3 A8 C3 24 DE
+
+# Keep that RAM selected and enter the unpacker without repeating the slot search.
+patch side1:1714B F1 D3 A8 AF > F1 C3 00 41
+
+# Restore the BIOS in page 0 while keeping the unpacked game in RAM.
+patch side1:1B188 3E A8 D3 A8 > 3E 14 D3 A8
+
+# Preserve the XOR checksum of the program block on tape.
+patch side1:24062 82 > 3E

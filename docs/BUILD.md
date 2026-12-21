@@ -1,6 +1,6 @@
 # Build & Test
 
-This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `tests/`, or `Makefile`). End users building or playing games do not need to build anything—prebuilt `bin/SNAPCAS.COM`, `bin/SERVICE.BIN` and `bin/MULTI.BIN` are already committed ([README.md](../README.md)).
+This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `tests/`, or `Makefile`). End users building or playing games do not need to build anything—prebuilt `bin/SNAPCAS.COM` and `bin/SERVICE.BIN` are already committed ([README.md](../README.md)).
 
 ## Prerequisites
 
@@ -13,11 +13,11 @@ This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `te
 
 | Folder | Contents |
 |---|---|
-| `src/` | Z80 assembly for `SNAPCAS.COM`, `SERVICE.BIN` and `MULTI.BIN` (`sjasmplus`) |
-| `bin/` | Prebuilt `SNAPCAS.COM`, `SERVICE.BIN` and `MULTI.BIN` (tracked in git) |
+| `src/` | Z80 assembly for `SNAPCAS.COM` and `SERVICE.BIN` (`sjasmplus`) |
+| `bin/` | Prebuilt `SNAPCAS.COM` and `SERVICE.BIN` (tracked in git) |
 | `tools/` | Python pipeline, automatic patchers (`tools/patches/`), and `openMSX` Tcl scripts (`tools/tcl/`) |
 | `machines/` | Shipped machine files, capture variants (`machines/capture/`), and test-only machines (`machines/test/`) |
-| `games/` | Shipped game files (1,546 titles; no tape files) |
+| `games/` | Shipped game files (1,561 titles; no tape files) |
 | `tests/` | Unit and emulator tests, test runner (`tests/run.py`), small test tapes (`tests/tapes/`), and failure lists |
 | `custom/`, `dos/`, `downloads/`, `images/`, `out/` | Local working directories ignored by git |
 
@@ -25,12 +25,14 @@ This guide is for contributors modifying `snapcas` itself (`src/`, `tools/`, `te
 
 | Command | Description |
 |---|---|
-| `make all` | Build `bin/SNAPCAS.COM`, `bin/SERVICE.BIN` and `bin/MULTI.BIN` (builds `sjasmplus` first if needed). Must produce zero warnings. |
+| `make all` | Build `bin/SNAPCAS.COM` and `bin/SERVICE.BIN` (builds `sjasmplus` first if needed). Must produce zero warnings. |
 | `make firmware` | Download cartridge firmware (`SDMAPPER.ROM`, Nextor-only MegaFlashROM flash) and generate `openMSX` machine XMLs (`hbf700p-noexp0`, SX-2 models) in `out/cache/openmsx-home/`. Pass `SX2_BIOS=/path/to/OCM-BIOS.DAT` if `OCM-BIOS.DAT` is not in your system ROMs. |
 | `make unit` | Run the pure Python test tier (~3 seconds; no `openMSX`, no tapes). |
 | `make test` | Run both pure and emulator test tiers (~2–3 minutes; headless `openMSX` + `tests/tapes/`). |
-| `make games` | Build and check all 1,546 games in `games/` for one machine using cached tapes in `downloads/` (never downloads). Writes results to `out/games/<machine>.txt` and passing `.SNP` files to `images/<machine>/`. |
+| `make games` | Build and check all 1,561 games in `games/` for one machine using cached tapes in `downloads/` (never downloads). Writes results to `out/games/<machine>.txt` and passing `.SNP` files to `images/<machine>/`. |
 | `make clean` | Remove `out/test/` and intermediate build artifacts while keeping `bin/` and caches. |
+
+`src/service.asm` builds one `SERVICE.BIN` containing the general tape service for one to four sides and the compact `T0` fallback for one or two sides. The build assembles at three addresses to generate relocation tables. `out/service.sym` provides the labels for both modes. The image builder embeds the selected routines in each `.SNP` file. Only `SNAPCAS.COM` and the images need to go on the MSX card.
 
 ### `make games` options
 
@@ -80,8 +82,6 @@ In addition to the 13 shipped machines in `machines/` (each tested automatically
 
 - `tests/openmsx-failures.txt` — games that fail identically in plain `openMSX` without `snapcas` (verified with `python3 -I tools/plain.py <GAME> <machine>`).
 - `tests/snapcas-failures.txt` — known `snapcas` limitations or bugs that still need a fix.
-
-The build assembles `src/service.asm` twice. `SERVICE.BIN` preserves the original one- and two-side code. `MULTI.BIN` uses `-DMULTISIDE` for three or four sides. Each binary has its own symbol file in `out/` and its own relocation tables. Only `SNAPCAS.COM` and the images need to go on the MSX card.
 
 ## Releases and versioning
 

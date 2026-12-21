@@ -1,0 +1,10 @@
+# Lines for sx2-extramapper-mcp.
+
+# The tournament shares the DOJO loader. Skip its primary-slot RAM search.
+patch side1:149 47 08 78 E6 > 4F 08 18 78
+
+# Store the subslot value for RAM in pages 1 through 3.
+patch side1:1CF 3A FF FF 2F > 3E 54 00 00
+
+# Select that RAM through the subslot register because BASIC also uses slot 0.
+patch side1:27A 3A 78 FA D3 A8 > 3E 54 32 FF FF

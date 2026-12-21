@@ -1,5 +1,15 @@
 # North & South (1991)(Infogrames)(M3)(Side A)[RUN'CAS-']
 cas NORTH-SO.CAS
 side2 NORTHB.CAS
-sha1 4ed740c01a55b73fec14d3eec22db2d55e0b8888 de862a2957eee17e75b93f274fd676b54b921450
-url https://download.file-hunter.com/Games/MSX1/CAS/North%20%26%20South%20(1991)(Infogrames)(M3)(Side%20A)%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/North%20%26%20South%20(1991)(Infogrames)(M3)(Side%20B)%5BRUN%27CAS-%27%5D.zip
+
+# Side C supplies the B data blocks requested by the loader.
+side3 NORTHC.CAS
+
+# Side D supplies the F data blocks.
+side4 NORTHD.CAS
+
+# Verify each original tape before capture.
+sha1 4ed740c01a55b73fec14d3eec22db2d55e0b8888 de862a2957eee17e75b93f274fd676b54b921450 c8320d077492eb3985220e595bfd084e99cb28e3 9d979241163bf2c3ff5850bf689aee79e527e852
+
+# Select the matching archive members in playback order.
+url https://download.file-hunter.com/Games/MSX1/CAS/North%20%26%20South%20(1991)(Infogrames)(M3)(Side%20A)%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/North%20%26%20South%20(1991)(Infogrames)(M3)(Side%20B)%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/North%20%26%20South%20(1991)(Infogrames)(M3)(Side%20C)%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/North%20%26%20South%20(1991)(Infogrames)(M3)(Side%20D)%5BRUN%27CAS-%27%5D.zip

@@ -1,0 +1,13 @@
+# Marcus needs RAM in all four pages while the tape loader runs.
+
+# Select RAM in subslot 0-1 directly. The BIOS occupies subslot 0-0.
+patch side1:1701C E6 C0 47 0F 0F B0 0F 0F > 3E 55 32 FF FF C3 24 DE
+
+# Keep that RAM selected and enter the unpacker without repeating the slot search.
+patch side1:1714B F1 D3 A8 AF > F1 C3 00 41
+
+# Restore the BIOS in page 0 while keeping the unpacked game in RAM.
+patch side1:1B188 3E A8 D3 A8 C3 A8 EC D5 > 3E 54 32 FF FF C3 A8 EC
+
+# Preserve the XOR checksum of the program block on tape.
+patch side1:24062 82 > E2

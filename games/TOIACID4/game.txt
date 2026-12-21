@@ -1,0 +1,10 @@
+# Toi Acid Game - Stage 4 (1989)(Iber Soft)(es)
+
+# Start the independent TOI4 loader for stage 4.
+cas TOI-ACES.CAS
+
+# Identify the original tape by its digest.
+sha1 c07a840be85fe9d63d25fc0671569cae7ba62b7b
+
+# Fetch the archive containing this program.
+url https://download.file-hunter.com/Games/MSX1/CAS/Toi%20Acid%20Game%20(1989)(Iber%20Soft)(es)(Side%20D)%5BRUN%27CAS-%27%5D.zip

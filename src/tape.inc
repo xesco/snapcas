@@ -4,8 +4,8 @@
 ;; a part in page 3 (T0MODE), which reads the tape through a borrowed page 1 or
 ;; 2. The module that includes this file sets T0MODE. The second copy is in
 ;; the module t0m, so its labels are t0m.D_POS, t0m.tapion and so on.
-;; MULTI selects three or four sides in the code segment only. The original
-;; code and the compact T0 service retain their two-side layout.
+;; The code segment uses a table of one to four sides. The compact T0
+;; service keeps its own one- or two-side layout.
 ;;
 ;; TAPION and TAPIN behave as the BIOS's: carry clear on success, set when
 ;; CTRL+STOP is held, and they run with interrupts off, as the BIOS's do.
@@ -14,7 +14,7 @@
 ; fills in each field by its name, except where the restorer does, and a
 ; position counts bytes from the start of the first tape segment.
 D_POS:    ds 3,0        ; the tape position at the snapshot
-D_S1END:  ds 3,0        ; padded end of side 1 (current side in MULTI)
+D_S1END:  ds 3,0        ; padded end of the current side (side 1 in T0)
 D_TOTAL:  ds 3,0        ; end of the last side
 D_START:  ds 3,0        ; side 1's start
 D_HEADER: db 1Fh,0A6h,0DEh,0BAh,0CCh,13h,7Dh,74h  ; the CAS header (FORMATS.md, CAS data)
@@ -22,18 +22,17 @@ D_HEADER: db 1Fh,0A6h,0DEh,0BAh,0CCh,13h,7Dh,74h  ; the CAS header (FORMATS.md, 
         if T0MODE
 D_SEGS:   ds T_SEGS_MAX,0
 ; The borrowed page (docs/internals/service-and-resident.md, Without a part in page 3). next_byte reads
-; these 6 bytes in this order.
+; these three bytes in order. To save space, the remaining page settings,
+; flash parameters and side fields are operands in the T0 routines below.
 D_PAGE:   db 0          ; the game's slot register while TAPIN borrows the page
 D_PAGE_MASK: db 0       ; the slot register's mask that clears the page's bits
 D_PAGE_SLOT: db 0       ; restorer: DOS's mapper's slot in the page's bits
-D_PAGE_PORT: db 0       ; the page's mapper register's port, FDh or FEh
-D_PAGE_HIGH: db 0       ; the high byte of the page's first address
-D_PAGE_SEG:  db 0       ; the game's segment in the page
+D_VDP7:   db 0
+D_VDP1:   db 0
         else
 D_SEGS:   ds SEGS_MAX,0
 D_MODE:   db 0          ; restorer: 1 for the manual tape of /M, 0 for the
                         ; automatic tape (docs/internals/service-and-resident.md, The manual tape)
-        endif
 ; The flash's data (mark).
 D_BORDER: dw 0          ; where the game's VDP register 7 is: RG7SAV or D_VDP7
 D_FRAMES: db 0          ; the frames in 0.1 second
@@ -41,18 +40,14 @@ D_VDP7:   db 0          ; the snapshot's VDP register 7
 D_SIDE:   db 0          ; zero-based index of the selected side
 D_SCREEN: dw 0          ; where the game's VDP register 1 is: RG1SAV or D_VDP1
 D_VDP1:   db 0          ; the snapshot's VDP register 1
-D_TWO:    db 0          ; 1 when the tape has a side 2
-        if !T0MODE
-D_SAVE:   ds 3,0        ; TAPIN's position while it looks for a header
-D_S1REAL: ds 3,0        ; end before padding (current side in MULTI)
-        if MULTI
 D_COUNT:  db 0          ; number of side records at D_TABLE
-        endif
+D_SAVE:   ds 3,0        ; TAPIN's position while it looks for a header
+D_S1REAL: ds 3,0        ; current side end before padding
 again:    dw 0          ; where the manual tape's read starts again
 again_sp: dw 0          ; that read's stack pointer
         endif
 
-; The colours of the flash after GRAPH, CODE and RETURN, and when the position
+; The colours of the flash after navigation and RETURN, and when the position
 ; changes side or goes back to a side's start by itself.
 SIDE_A  equ 3                   ; light green
 SIDE_B  equ 9                   ; light red
@@ -78,8 +73,6 @@ tapion:
         call stop
         jr .search
 .auto:
-        endif
-        if MULTI
         call navigate
         cp 0FFh
         jr z,.search
@@ -89,12 +82,32 @@ tapion:
         ld a,d
         call select_side
         else
-        push bc
+        ; Save the requested side in D while the keys are held.
+        ld a,(D_SIDE)
+        ld d,a
+        bit 0,c
+        jr nz,.graph
+        call arrows
+        jp pe,.search           ; neither arrow or both
+        ld a,(D_TWO)
+        or a
+        jr z,.search
+        xor d
+        ld d,a
+        jr .release
+.graph:
         bit 2,c
-        call z,side_a           ; GRAPH
-        pop bc
-        bit 4,c
-        call z,side_b           ; CODE
+        jr nz,.search
+.release:
+        call keys
+        ret c
+        bit 2,c
+        jr z,.release
+        call arrows
+        cp 90h
+        jr nz,.release
+        ld a,d
+        call select_side
         endif
         ; Find the next header at a multiple of 8 bytes.
 .search:
@@ -125,8 +138,7 @@ tapion:
         jr nz,.search
         inc hl
         djnz .compare
-        or a
-        ret
+        ret                     ; the last CP already cleared carry
 
 tapin:
         di
@@ -146,33 +158,20 @@ tapin:
         ld hl,D_POS
         ld de,D_S1END
         call lt24
-        if MULTI
         jr c,.pad
         ; CTRL+STOP may have interrupted a manual turn at the padded end.
         ; Finish the turn before saving the position for the header probe.
         call wait
         ret c
         jr .aligned
-        else
-        jr nc,.aligned
-        endif
 .pad:
         ld hl,D_S1END
         ld de,D_POS
         ld bc,3
         ldir
-        if MULTI
         call wrap
-        else
-        ; The manual tape stops at side 1's end, and the read waits there.
-        ld a,(D_MODE)
-        or a
-        jr z,.ff
-        call stop
-        endif
         call wait
         ret c
-.ff:
         ld a,0FFh
         or a
         ret
@@ -182,11 +181,10 @@ tapin:
         ; into the next block or past a side's end.
         ld a,(D_POS)
         and 7
-        if MULTI
         jp nz,next_byte
-        ; Each side has at least one padding byte. Its last aligned group
-        ; cannot hold a full header. Probing all eight bytes could switch
-        ; sides, which restoring D_POS alone would not undo.
+        ; Probing the last aligned group could turn the tape, which
+        ; restoring D_POS alone would not undo. A header there cannot
+        ; have any data bytes after it on this side.
         ld hl,(D_POS)
         ld de,8
         add hl,de
@@ -200,9 +198,6 @@ tapin:
         cp (hl)
         jp z,next_byte
 .probe:
-        else
-        jr nz,next_byte
-        endif
         ld hl,D_POS
         ld de,D_SAVE
         ld bc,3
@@ -250,7 +245,7 @@ tapin:
 ; carry for CTRL+STOP without a byte. With a byte, it returns B = 0, as the
 ; BIOS's TAPIN does, whose bit loop ends in a DJNZ: Gauntlet's level loader
 ; adds BC to its sum after LD C,A. Every path of wrap ends in a DJNZ or an
-; LDIR, in lt24, mark or to_side, and TAPIN's own return for side 1's padding
+; LDIR, in lt24, mark or to_side, and TAPIN's own return for padding
 ; comes after an LDIR.
 next_byte:
         if !T0MODE
@@ -274,10 +269,8 @@ next_byte:
         ld e,l                  ; the byte's offset in its segment
         if T0MODE
         ; Through the borrowed page, without the stack, which that page can
-        ; hold: D_PAGE keeps the game's slot register meanwhile, then holds
-        ; the slot register's mask and bits that select DOS's mapper there,
-        ; its mapper register's port, its first address's high byte, and the
-        ; game's segment there.
+        ; hold: D_PAGE keeps the game's slot register meanwhile, followed by
+        ; the mask and bits that select DOS's mapper there.
         ld hl,D_PAGE
         in a,(0A8h)
         ld (hl),a
@@ -286,14 +279,14 @@ next_byte:
         inc hl
         or (hl)
         out (0A8h),a
-        inc hl
-        ld c,(hl)
-        inc hl
-        ld a,(hl)
+        ld c,0
+D_PAGE_PORT equ $-1
+        ld a,0
+D_PAGE_HIGH equ $-1
         or d
         ld d,a
-        inc hl
-        ld a,(hl)
+        ld a,0
+D_PAGE_SEG equ $-1
         ex de,hl
         out (c),b
         ld e,(hl)
@@ -333,21 +326,36 @@ next_byte:
 ; not keep them (docs/internals/service-and-resident.md, Tape service).
 mark:
         in a,(99h)              ; also resets the VDP's register latch
+        if T0MODE
+        ld a,(0)
+D_SCREEN equ $-2
+        else
         ld hl,(D_SCREEN)
         ld a,(hl)
+        endif
         push af
         and 0BFh                ; bit 6 clear: the display blanked
         ld d,81h
         call vdp
+        if T0MODE
+        ld a,(0)
+D_BORDER equ $-2
+        else
         ld hl,(D_BORDER)
         ld a,(hl)
+        endif
         push af
         and 0F0h                ; the text colour of screen 0
         or e
         ld d,87h
         call vdp
+        if T0MODE
+        ld b,0
+D_FRAMES equ $-1
+        else
         ld a,(D_FRAMES)
         ld b,a
+        endif
 .frame:
         in a,(99h)
         rlca
@@ -389,23 +397,78 @@ row:
         or a
         ret
 
-        if MULTI
+        if T0MODE
+arrows:
+        ld a,8
+        call row
+        and 90h
+        ret
+
+; T0 advances one byte at a time. At either boundary a two-sided
+; tape goes to side 2, and a single-sided tape goes back to side 1.
+wrap:
+        ld de,D_S1END
+        ld a,0
+D_SIDE equ $-1
+        or a
+        jr z,.check
+        assert high D_S1END = high D_TOTAL
+        ld e,low D_TOTAL
+.check:
+        ld hl,D_POS
+        ld b,3
+.byte:
+        ld a,(de)
+        ld c,a
+        ld a,(hl)
+        sbc a,c
+        inc hl
+        inc de
+        djnz .byte
+        ret c
+        ld a,0
+D_TWO equ $-1
+select_side:
+        or a
+        jr z,side_a
+side_b:
+        ld hl,D_S1END
+        ld de,1*256+SIDE_B
+        jr to_side
+side_a:
+        ld hl,D_START
+        ld de,0*256+SIDE_A
+; Moves the tape position to the 3 bytes at HL, which are on side 1 for D = 0
+; and on side 2 for D = 1, and shows the border colour E.
+to_side:
+        ld a,d
+        ld (D_SIDE),a
+        push de
+        ld de,D_POS
+        ld bc,3
+        ldir
+        pop de
+        jp mark
+
+        else
 ; The cached bounds describe the current side. Automatic scans skip
 ; alignment bytes, then advance. As with two sides, replay from side 2
 ; after the last side. check.tcl sees NC at .two only on the last side.
 wrap:
-        call on_side1
+        call before_end
         ret c
         ld a,(D_MODE)
         or a
         jp nz,stop
+        ld a,(D_COUNT)
+        dec a
+.one:
+        jr z,select_side        ; replay the only side
         ld de,D_TOTAL
-        call on_side1.pos
+        call before_end.pos
 .two:
         jr c,advance
-        ld a,1
-        or a                    ; NZ keeps the one-side check inactive
-.one:
+        ld a,1                  ; skip the master after the last side
         jr select_side
 advance:
         ld a,(D_SIDE)
@@ -436,29 +499,40 @@ select_side:
         ld e,(hl)
         jp mark
 
+; Carry when the position precedes the cached end (or the limit at DE).
+before_end:
+        ld de,D_S1END
+.pos:
+        ld hl,D_POS
+; Returns carry when the 3 bytes at HL are below those at DE: (HL) minus (DE),
+; byte by byte with the borrow.
+lt24:
+        or a
+        ld b,3
+.byte:
+        ld a,(de)
+        ld c,a
+        ld a,(hl)
+        sbc a,c
+        inc hl
+        inc de
+        djnz .byte
+        ret
+
 ; C holds row 6. Return the selected zero-based index or FFh for no command.
-; Read row 8 only for shifted arrows, then leave the PPI on row 7.
+; Leave row 7 selected and preserve E (RETURN in the manual wait loop).
 navigate:
-        bit 2,c
-        jr nz,.code
-        ld a,0
         bit 0,c
-        ret nz
+        jr z,.shift
+        bit 2,c
+        jr nz,.none
         ld a,(D_SIDE)
         ret
-.code:
-        ld a,1
-        bit 4,c
-        ret z
-        bit 0,c
-        jr nz,.none
-        ld a,8
-        call row
-        and 90h
-        ld d,a
-        ld a,7
-        call row
-        ld a,d
+.shift:
+        ld a,(D_COUNT)
+        dec a
+        jr z,.none
+        call arrows
         cp 80h
         jr z,.prev
         cp 10h
@@ -481,98 +555,17 @@ navigate:
 .none:
         ld a,0FFh
         ret
-        else
-; After the position changed: at or past side 1's end without a side 2, side 1's
-; start; at or past side 2's end, side 2's start. TAPION's rounding can pass
-; a side's end, so the tests are not for equality. Side 2 starts at side 1's
-; end, so a read that reaches it changes only D_SIDE. Each change shows the
-; side's border colour. The two jumps at .one and .two are where the automatic
-; tape leaves its last side's end: tools/tcl/check.tcl takes the jump at .one
-; with Z, or the one at .two without carry, for a tape that the service has
-; read to its end.
-wrap:
-        call on_side1
-        ld a,0
-        jr c,.side
-        if !T0MODE
-        ld a,(D_MODE)
-        or a
-        jp nz,wrap_manual
-        endif
-        ld a,(D_TWO)            ; 0 when the tape has no side 2
-        or a
-.one:
-        jr z,side_a             ; past side 1's end without a side 2
-        ld de,D_TOTAL
-        call on_side1.pos
-.two:
-        jr nc,side_b.two        ; past side 2's end
-        ld a,1
-.side:
-        ld hl,D_SIDE
-        cp (hl)
-        ret z
-        ld (hl),a               ; side 1's end reached: side 2
-        ld e,SIDE_B
-        jp mark
 
-; CODE: side 2's start, or side 1's without a side 2. GRAPH: side 1's start.
-side_b:
-        ld a,(D_TWO)
-        or a
-        jr z,side_a
-.two:
-        ld hl,D_S1END
-        ld de,1*256+SIDE_B
-        jr to_side
-side_a:
-        ld hl,D_START
-        ld de,0*256+SIDE_A
-; Moves the tape position to the 3 bytes at HL, which are on side 1 for D = 0
-; and on side 2 for D = 1, and shows the border colour E.
-to_side:
-        ld a,d
-        ld (D_SIDE),a
-        push de
-        ld de,D_POS
-        ld bc,3
-        ldir
-        pop de
-        jp mark
-
-        endif
-; Carry when the position precedes the cached end (or the limit at DE).
-on_side1:
-        ld de,D_S1END
-.pos:
-        ld hl,D_POS
-; Returns carry when the 3 bytes at HL are below those at DE: (HL) minus (DE),
-; byte by byte with the borrow.
-lt24:
-        or a
-        ld b,3
-.byte:
-        ld a,(de)
-        ld c,a
-        ld a,(hl)
-        sbc a,c
-        inc hl
-        inc de
-        djnz .byte
+arrows:
+        ld a,8
+        call row
+        and 90h
+        push af
+        ld a,7
+        call row
+        pop af
         ret
 
-        if !T0MODE
-        if !MULTI
-; The manual tape stops at the last side's end, and at side 1's end until
-; RETURN goes on to side 2 (docs/internals/service-and-resident.md, The manual tape).
-wrap_manual:
-        ld de,D_TOTAL
-        call on_side1.pos
-        jr nc,stop              ; at or past the tape's end
-        ld a,(D_SIDE)
-        or a
-        ret nz                  ; on side 2
-        endif
 stop:
         ld a,1
         ld (E_STOP),a
@@ -600,60 +593,31 @@ wait:
 .key:
         call keys
         ret c                   ; CTRL+STOP
-        if MULTI
         ld e,a
         call navigate
         cp 0FFh
         jr nz,.selected
         bit 7,e
-        else
-        bit 2,c
-        jr z,.graph
-        bit 4,c
-        jr z,.code
-        bit 7,a
-        endif
         jr nz,.key              ; wait for RETURN
         ld de,D_TOTAL
-        call on_side1.pos
+        call before_end.pos
         jr nc,.key              ; the tape holds nothing more
         call release
-        if MULTI
         ret c
-        endif
-        call on_side1
+        call before_end
         jr c,.flash
-        if MULTI
         call advance
         jr .play
-        else
-        ld hl,D_SIDE
-        ld a,(hl)
-        or a
-        jr nz,.flash
-        inc (hl)
-        endif
 .flash:
         ld e,PLAY
         call mark
         jr .play
-        if MULTI
 .selected:
         ld d,a
         call release
         ret c
         ld a,d
         call select_side
-        else
-.graph:
-        call release
-        call side_a
-        jr .again
-.code:
-        call release
-        call side_b
-.again:
-        endif
         xor a
         ld (E_STOP),a
         ld sp,(again_sp)
@@ -667,25 +631,13 @@ wait:
 ; Preserve the choice in D until the keys are released.
 release:
         call keys
-        if MULTI
         ret c
-        endif
         bit 2,c
-        jr z,release
-        bit 4,c
         jr z,release
         bit 7,a
         jr z,release
-        if MULTI
-        ld a,8
-        call row
-        and 90h
-        ld e,a
-        ld a,7
-        call row
-        ld a,e
+        call arrows
         cp 90h
         jr nz,release
-        endif
         ret
         endif

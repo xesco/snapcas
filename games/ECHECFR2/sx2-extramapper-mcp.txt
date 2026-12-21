@@ -1,0 +1,10 @@
+# Lines for sx2-extramapper-mcp.
+
+# As in ECHEC, skip the B6A1h search that would take SX2RES RAM.
+patch side1:1CEF F3 > C9
+
+# Select RAM in subslot 0-1 for the chess engine, including pages 0 and 1.
+patch side1:1D28 3A 9F B6 F3 D3 A8 > F3 3E 55 32 FF FF
+
+# Restore BASIC in subslot 0-0 for the interface.
+patch side1:1D34 3A A0 B6 D3 A8 > 3E 50 32 FF FF

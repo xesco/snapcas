@@ -1,0 +1,13 @@
+# Budokan - Tournament (1991)(Dro Soft)(Sides C and D)
+
+# Start TORNEO directly. The original BUDOKAN entry starts DOJO.
+cas BUDOKANC.CAS
+
+# The tournament loader reads the opponent data from side D.
+side2 BUDOKAND.CAS
+
+# Verify each original tape before capture.
+sha1 d4970191b59a6f538c20c1b15556f55ccdbfd1ef 50008f44c30dd7f445a61b0f25034cb63d2e19ef
+
+# Select the matching archive members in playback order.
+url https://download.file-hunter.com/Games/MSX1/CAS/Budokan%20(1991)(Dro%20Soft)(Side%20C)%5BRUN%27CAS-%27%5D.zip https://download.file-hunter.com/Games/MSX1/CAS/Budokan%20(1991)(Dro%20Soft)(Side%20D)%5BRUN%27CAS-%27%5D.zip

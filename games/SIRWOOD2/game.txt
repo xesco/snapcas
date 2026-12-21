@@ -1,0 +1,13 @@
+# Sirwood - Stage 2 (1990)(Opera Soft)
+
+# Load fas2 directly from side C.
+cas SIRWOODC.CAS
+
+# Identify the original tape by its digest.
+sha1 a4f88f651c514ad6fcb352b36508ea59c94bfd04
+
+# Fetch the archive containing this program.
+url https://download.file-hunter.com/Games/MSX1/CAS/Sirwood%20(1990)(Opera%20Soft)(Side%20C)%5BBLOAD%27CAS-%27%2CR%5D.zip
+
+# As in stage 1, keep PSG port B configured for output when the music starts.
+patch side1:BA1C 3E 38 32 4D 92 > 3E B8 32 4D 92
