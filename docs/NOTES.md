@@ -35,7 +35,7 @@ When page 3 sits in an expanded slot (all RAM on NMS 8250 and SX-2; Carnivore2 o
 - **Side 1 padding:** *Saint Dragon* expects `TAPIN` to return `FFh` bytes during Side 1 trailing padding while flipping sides.
 - **Post-end writes:** *7 Card Stud* writes variables into `FD00h` after reading its last tape block; check point 2 ignores writes to the tape service once the tape reaches its end.
 - **Late overwrites:** *Altered Beast* overwrites `FCE1h` after loading Side 2 (past the 60 s check) and *Desperado* / *Gunsmoke* zero `FD68h` inside the reader when starting a phase; both use `service t0`.
-- **Split placement:** *Power Drift*, *The Running Man*, and *SPQR* keep page 0 RAM in DOS's mapper (blocking `service t0`) and lack 158 contiguous free bytes at any `xxE1h`, motivating split `service at <xxE1> <code>` (and `FFE1h` entries for BIOS-free games like *Power Drift*). *Chase H.Q.* places its service inside an unused 255-byte `IM 2` vector table.
+- **Split placement:** *Power Drift*, *The Running Man*, and *SPQR* keep page 0 RAM in DOS's mapper (blocking `service t0`) and lack a contiguous service area at any `xxE1h`, motivating split `service at <xxE1> <code>` (and `FFE1h` entries for BIOS-free games like *Power Drift*). *Chase H.Q.* places its service inside an unused 255-byte `IM 2` vector table.
 - **Same segment in two pages:** *Double Dragon* maps one mapper segment into two pages simultaneously, so the build tracks RAM by `(slot, segment)` and stores explicit tail/page-3 record indices in the image header.
 - **Mapper capacity:** *Relics* requires 32–33 free mapper segments, exceeding 512 KB cartridges (26 free under MSX-DOS 2); supporting a second mapper would require a format change and ~500 lines for a single title.
 

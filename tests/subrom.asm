@@ -65,4 +65,24 @@ result: db 0
 ; calls of the sub-ROM and the sub-ROM's calls of the main ROM.
         ds 256,0
 stack:
+
+; Alternate entry for the live mapper test. The probe supplies the port in
+; C and the TAPIN entry in HL. Keep both code and stack outside the page
+; being switched, so the test can inspect the mapping even on failure.
+mapper_test:
+        di
+        ld sp,stack
+        push bc
+        push hl
+        ld hl,(entries)
+        call entry
+        pop hl
+        pop bc
+        jp c,failed
+        ld a,9
+        out (c),a
+        call entry
+        jp c,failed
+mapper_done:
+        jr mapper_done
 code_end:

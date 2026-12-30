@@ -105,6 +105,8 @@ def calslt_places(t0):
     if not SUBSLOT_ROUTINE.match(t0, routine):
         return None
     return calls[0].start(1), routine, jumps[0].start(1)
+
+
 # Another entry page for the service's part of page 3 must leave the part
 # below the BIOS's work area at F380h.
 LAST_OTHER_PAGE = 0xF1
@@ -816,8 +818,12 @@ class Image(ResidentMixin):
         for n, reg in enumerate("fc fd fe ff".split()):
             header[service["H_MAP"] + n] = num(reg)
         struct.pack_into("<H", header, service["H_TAIL"], self.tail.address)
+        if mode.service:
+            bank_read = service["t0m.D_PAGE_BANK" if mode.t0 else "e_run.bank"]
+            struct.pack_into("<H", header, service["H_BANK_READ"], bank_read)
         tables = (b"".join(records) + b"".join(bytes(w) for w in writes)
-                  + b"".join(struct.pack("<BH", number[id(ram_page)], offset) for ram_page, offset in places))
+                  + b"".join(struct.pack("<BH", number[id(ram_page)], offset | service["PLACE_PRIMARY"])
+                             for ram_page, offset in places))
         assert all(len(r) == service["REC_SIZE"] for r in records)
         assert (service["WRITE_SIZE"], service["PLACE_SIZE"]) == (2, 3)
         assert service["H_TABLE"] + len(tables) <= len(header)

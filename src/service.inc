@@ -111,11 +111,13 @@ H_TAILREC equ 57                ; the number of the record that holds the tail
 H_P3REC   equ 58                ; with the tape service, the number of the record
                                 ; that holds the game's page 3
 H_PLACES  equ 59                ; the number of places
+H_BANK_READ equ 60              ; address of the service's mapper read, or 0
 H_TABLE   equ 64                ; the records, then the port writes, then the places
 REC_SIZE  equ 4                 ; a record: its type, then 3 bytes by type
 WRITE_SIZE equ 2                ; a port write: the port, the value
 PLACE_SIZE equ 3                ; a place: its record's number, its offset in the
                                 ; record's data, 2 bytes
+PLACE_PRIMARY equ 8000h         ; store the mapper's primary slot in OR n
 ; H_FLAGS.
 FLAG_ROM_KEEP equ 1             ; bit 0: the game file's rom keep, so T0 does not
                                 ; replace the ROM

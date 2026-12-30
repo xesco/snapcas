@@ -214,6 +214,11 @@ dos_page:
         ld a,(m_ps)
         call page_bits
         ld (8000h+(T_PAGE & 3FFFh)+2),a
+        ld a,b
+        add a,0FCh
+        ld c,a
+        ld hl,8000h
+        call live_bank
         ld de,8000h+(T_SEGS & 3FFFh)
         ld bc,T_SEGS_MAX
         jr .table
@@ -418,8 +423,8 @@ fill:
         cp c
         call z,fill_page3
 .places:
-        ; A place gets the slot register value that selects DOS's mapper in
-        ; page 0 (FORMATS.md, Image).
+        ; Older places get the whole A8h byte. An OR n operand uses only
+        ; the mapper's page-0 bits, to combine with the game's live A8h.
         ld a,(HDR+H_PLACES)
         or a
         ret z
@@ -431,9 +436,14 @@ fill:
         jr nz,.next
         ld d,(iy+2)
         ld e,(iy+1)
+        ld a,(t0_a8)
+        bit 7,d
+        jr z,.write_place
+        res 7,d
+        ld a,(m_ps)
+.write_place:
         push hl
         add hl,de
-        ld a,(t0_a8)
         ld (hl),a
         pop hl
 .next:
@@ -511,6 +521,14 @@ fill_page3:
         ldi                     ; E_FC
 .part:
         pop hl
+        push hl
+        ld c,0FCh
+        call live_bank
+        jr z,.bank_done
+        inc hl
+        ld (hl),0              ; the third byte of LD A,(E_FC)
+.bank_done:
+        pop hl
 .slttbl:
         ld a,(p0_live)
         or a
@@ -530,3 +548,22 @@ fill_page3:
         pop bc
         ret
 
+; At the mapper save point in the record at HL, replace the fixed bank load
+; with IN A,(n) from port C. Old images have no address for this instruction.
+; Returns Z when unchanged, otherwise HL points at the new port operand.
+live_bank:
+        ld a,(mapper_read)
+        or a
+        ret z
+        ld de,(HDR+H_BANK_READ)
+        ld a,d
+        or e
+        ret z
+        res 7,d
+        res 6,d
+        add hl,de
+        ld (hl),0DBh
+        inc hl
+        ld (hl),c
+        or 1
+        ret

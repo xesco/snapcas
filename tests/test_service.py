@@ -272,6 +272,30 @@ service t0
 """
 
 
+def probe_restore(restored, setup, breakpoint, values):
+    """Run a short probe from the check's 10-second state, before the next load."""
+    check = os.path.join(restored.out, "check")
+    out = os.path.join(check, "probe.txt")
+    if os.path.exists(out):
+        os.remove(out)
+    machine = msx.read_machine(msx.machine_path(restored.machine))
+    stderr = msx.run([*machine.args, f"-{machine.disk}", os.path.join(check, "disk.dsk")], f"""
+loadstate {msx.tcl_word(os.path.join(check, "10s"))}
+set f [open {msx.tcl_word(out)} w]
+{setup}
+debug set_bp {breakpoint} {{}} {{safe {{
+    puts $::f "{values}"
+    close $::f
+    stop
+}}}}
+later 0.1 {{ close $::f; stop }}
+""", timeout=120)
+    if not os.path.exists(out):
+        raise AssertionError(f"openMSX stopped before the probe{msx.last_output(stderr)}")
+    with open(out) as f:
+        return [int(word) for word in f.read().split()]
+
+
 class WithoutAPartInPage3(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -285,15 +309,29 @@ class WithoutAPartInPage3(unittest.TestCase):
         self.assertGreater(self.values["tapion"], 0, self.values)
         self.assertEqual(self.values["pos"], 60418, self.values)
 
+    def test_moonwalker_keeps_the_stack_slot_until_tapion(self):
+        support.assert_passes(self, self.restored)
+        # Enter the loader that builds a stub on the stack at FC9Ah. Keep
+        # pages 0-2 as at capture, but try both RAM slots for page 3. The
+        # stub must still be there after its OUT (C),L selects T0 in page 0.
+        for slots in (0xA5, 0x65):
+            with self.subTest(slots=slots):
+                result = probe_restore(self.restored, f"""
+debug write ioports 0xA8 {slots}
+reg SP 0x7F00
+reg PC 0x389A
+""", sym("t0m.tapion"), "[debug read ioports 0xA8]")
+                self.assertEqual(result, [slots & 0xFC | 2])
+
     def test_the_restorer_writes_the_value_of_the_stubs_selection(self):
         # The header lists the value's place, in the record of the game's
         # page 0, and the scan shows no patch that the build did not apply.
         support.assert_passes(self, self.restored)
         scan, header = self.restored.read("scan.txt"), self.restored.header
-        self.assertIn("page0:38CD A4 6F > 2E nn  stub's selection of the ROM in page 0\n", scan)
+        self.assertRegex(scan, r"page0:38B7 .* > .*A4 F6 nn")
         self.assertEqual(scan.count(" > "), 1)
         (record, offset), = header.places
-        self.assertEqual(offset, 0x38CE)
+        self.assertEqual(offset, 0x8000 | 0x38CD)
         self.assertEqual(header.records[record][2], 0)
         # With the value, the stub reaches T0 at the main game's load: the
         # tape position moves, as the test above checks.
@@ -904,7 +942,7 @@ class SubRom(unittest.TestCase):
     that calls the sub-ROM through the BIOS and then reads the tape, within
     the check's 60 seconds."""
 
-    NAME, LINES = "subrom", ""
+    NAME, LINES, COMPACT = "subrom", "", False
 
     @classmethod
     def setUpClass(cls):
@@ -913,13 +951,14 @@ class SubRom(unittest.TestCase):
         code, cls.symbols = test_game("subrom")
         data = support.binary_tape("SUBROM", bytes(code), cls.symbols["start"])
         data += bytes(-len(data) % 8) + support.cas_file(GUARD_BLOCK)
-        tapes = write_tape("SUBROM.CAS", data)
-        cls.restored = support.restore(game(cls.NAME, "cas SUBROM.CAS\n" + cls.LINES), ONE_SLOT, tapes)
+        tape = cls.NAME.upper() + ".CAS"
+        tapes = write_tape(tape, data)
+        cls.restored = support.restore(game(cls.NAME, f"cas {tape}\n" + cls.LINES), ONE_SLOT, tapes)
 
     def test_t0_replaces_the_rom_in_the_sub_roms_slot(self):
         support.assert_passes(self, self.restored)
         header = self.restored.header
-        self.assertEqual(header["H_FLAGS"], 0)
+        self.assertEqual(header["H_FLAGS"], header.service["FLAG_T0"] if self.COMPACT else 0)
         state = self.restored.snapshot.state
         self.assertEqual(state["service"], "1")
         # Page 0 selects the main ROM in slot 0, so T0 replaces it, and page 3
@@ -933,6 +972,32 @@ class SubRom(unittest.TestCase):
         self.assertEqual(memory_at_the_checks_end(self.restored, self.symbols["result"]), 1)
         # t_fix must restore SLTTBL[3]'s page-0 bits to T0's subslot (2), not sub-ROM (0).
         self.assertEqual(memory_at_the_checks_end(self.restored, 0xFCC8) & 3, 2)
+
+    def test_tapin_keeps_the_callers_mapper_segment(self):
+        support.assert_passes(self, self.restored)
+        # TAPION through T0. Then select segment 9 in the borrowed page
+        # and call TAPIN from page 3, with the stack also in page 3.
+        # The standard service uses its FCE4h entry when T0 is hidden.
+        page = self.restored.header["H_BORROW"]
+        entry = T0_TABLE if page else PART
+        # Only five bits select a bank on this 512 KB machine.
+        bank = f"[expr {{[debug read {{MSX Memory Mapper I/O}} {page}] & 31}}]"
+        values = probe_restore(self.restored, f"""
+reg BC {0xFC + page}
+reg HL {entry + 3}
+reg PC {self.symbols["mapper_test"]}
+""", self.symbols["mapper_done"], f"[expr {{[reg AF] >> 8}}] {bank}")
+        self.assertEqual(values, [1, 9])
+
+
+class CompactSubRom(SubRom):
+    NAME, LINES = "subrom-t0", "\n# Exercise the compact service.\nservice t0\n"
+    COMPACT = True
+
+    # Compact T0 has no page 3 trampoline for a shared-slot sub-ROM call.
+    @unittest.expectedFailure
+    def test_the_tape_serves_after_the_bios_has_called_the_sub_rom(self):
+        super().test_the_tape_serves_after_the_bios_has_called_the_sub_rom()
 
 
 class TapeServiceEdgeCases(unittest.TestCase):

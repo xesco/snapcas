@@ -150,8 +150,12 @@ class PageCopy(unittest.TestCase):
 
 
 class T0Stub(unittest.TestCase):
-    # Altered Beast's stub of TAPION, which selects the ROM in page 0 with AND H / LD L,A.
-    STUB = bytes.fromhex("11 E1 00 D5 11 D9 CD D5 11 ED 69 D5 E5 D9 0E A8 ED 60 A4 6F CD 9A FC")
+    STUB = support.TAPION_BUILDER
+
+    def test_short_match_without_the_save_loop_is_not_rewritten(self):
+        # The shorter sequence alone cannot establish B=0 or E=D9h.
+        for short in (self.STUB[27:], self.STUB[19:]):
+            self.assertFalse(any(f.new is not None for f in patches.find(short, patches.Context())))
 
     def test_the_scan_patches_the_stub_only_in_the_mode_without_a_part_in_page_3(self):
         self.assertEqual(patches.find(self.STUB, patches.Context(tape=False)), [])
@@ -160,12 +164,16 @@ class T0Stub(unittest.TestCase):
         # Without a part in page 3, the context has no entry page. The patch
         # leaves the value at 0 and names its place, for the restorer.
         found = patches.find(self.STUB, patches.Context())
-        self.assertEqual([(f.offset, f.old, f.new, f.place) for f in found],
-                         [(0, self.STUB[:8], None, None), (18, bytes.fromhex("A4 6F"), bytes.fromhex("2E 00"), 1)])
-        self.assertEqual(found[1].line("page0"), "page0:0012 A4 6F > 2E nn  stub's selection of the ROM in page 0")
+        self.assertEqual([(f.offset, f.place) for f in found], [(23, 22), (27, None)])
+        patched = bytearray(self.STUB)
+        patches.patch(patched, found)
+        self.assertEqual(patched[27:], bytes.fromhex(
+            "0E E1 C5 16 CD D5 11 ED 69 D5 E5 D9 0E A8 ED 60 A4 F6 00 6F CD 9A FC"))
+        self.assertIn("A4 F6 nn", found[0].line("page0"))
         # On the tape, the restorer fills in nothing, so the stub is only listed.
         found = patches.find(self.STUB, patches.Context(ram=False))
-        self.assertEqual([(f.offset, f.new) for f in found], [(0, None), (18, None)])
+        self.assertEqual([(f.offset, f.new) for f in found], [(27, None), (45, None)])
+
 
 
 class RamSearch(unittest.TestCase):

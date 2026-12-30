@@ -8,18 +8,18 @@ Single-load games receive no tape service—the restored machine is identical to
 
 The service has three cooperating pieces (layouts in [FORMATS.md](../FORMATS.md#tape-service-tables)):
 - **`T0` (16 KB segment):** A RAM copy of BIOS page 0 (`rom.bin[0:4000h]`) whose tape routines at `19DDh`–`1B44h` are replaced with stubs from `SERVICE.BIN` part 1 (`00F3h` `STMOTR` is also repointed). `T0` intercepts any game or BASIC code that calls `00E1h`–`00F3h` through page 0.
-- **Page 3 part (158 bytes):** Lives in the game's page 3 RAM so it stays visible while page 0 switches between `T0`, the game's page 0 RAM, and the code segment. Holds 26 bytes of entry jumps + data (`xxE1h`–`xxFAh`) and a 132-byte code block (`tramp`, `tapiof`, `stmotr`, `e_run`, and the `sub` helper).
+- **Page 3 part (163 bytes):** Lives in the game's page 3 RAM so it stays visible while page 0 switches between `T0`, the game's page 0 RAM, and the code segment. It holds 26 bytes of entry jumps and data (`xxE1h`–`xxFAh`) and a 137-byte block containing `tramp`, `tapiof`, `stmotr`, `e_run`, and the `sub` helper.
 - **Code segment + tape segments (up to 64 segments = 1 MB):** The code segment holds a 104-byte header, the `TAPION`, `TAPIN` and manual playback routines, a [side table](../FORMATS.md#side-table) and the start of the tape. Subsequent segments hold the rest of the tape. `TAPIN` preserves BIOS register contracts (including returning `B = 0`).
 
 During build, `tools/patches/tapecode.py` scans RAM pages and patches direct `CALL` instructions to `00E1h`, `00E4h`, `00E7h`, and `00F3h`, `LD HL,00E1h/00E4h; CALL` sequences, and `TAPION` stubs so they reach the page 3 entries (`xxE1h`–`xxF3h`), catching loaders that page out `T0`.
 
 ## Page 3 part and split placement
 
-By default, `build.py` places the 158-byte page 3 part at `FCE1h`–`FD7Eh` when `FCC9h`–`FD88h` (BASIC's `SLTATR`/`SLTWRK`) are all zero at the snapshot and clear of the tail. If that area is occupied, `build.py` searches downward from `F1E1h` to `C0E1h` for 158 contiguous zero bytes.
+By default, `build.py` places the 163-byte page 3 part at `FCE1h`–`FD83h` when `FCC9h`–`FD88h` (BASIC's `SLTATR`/`SLTWRK`) are all zero at the snapshot and clear of the tail. If that area is occupied, `build.py` searches downward from `F1E1h` to `C0E1h` for 163 contiguous zero bytes.
 
 When automatic placement fails or a game writes to the chosen area during play, a game file can control placement with `service at`:
-- **Contiguous:** `service at <xxE1>` (`C0E1h`–`FEE1h`) relocates the entire 158-byte part using `SERVICE.BIN` part 7 (high-byte relocations).
-- **Split:** `service at <xxE1> <code>` places only the 26-byte entries/data block at `xxE1h` and moves the 132-byte code block independently to any page 3 address `<code>` using `SERVICE.BIN` part 8 (16-bit relocations).
+- **Contiguous:** `service at <xxE1>` (`C0E1h`–`FEE1h`) relocates the entire 163-byte part using `SERVICE.BIN` part 7 (high-byte relocations).
+- **Split:** `service at <xxE1> <code>` places only the 26-byte entries/data block at `xxE1h` and moves the 137-byte code block independently to any page 3 address `<code>` using `SERVICE.BIN` part 8 (16-bit relocations).
 - **Allowed bytes for explicit `service at`:** Zero bytes anywhere in page 3, unused `C9h` (`RET`) hooks inside `BIOS_HOOKS` (`FD9Ah`–`FFC8h`), and non-zero MSX2/MSX2+ BIOS system bytes in `FFE7h`–`FFFAh` (`RG8SAV`–`RG23SAV`, `MINROM`, `RG25SAV`) for explicit `service at` blocks when the game never calls the BIOS (e.g., *Power Drift*'s `service at FFE1 FF01` on SX-2).
 
 ## `sub0` helper
@@ -33,17 +33,21 @@ When a multi-load game keeps RAM in page 0 inside DOS's expanded mapper slot (e.
 
 ## `T0` mode
 
-For one or two sides, if page 3 has no room for the 158-byte part—or the game file requests `service t0`—`build.py` uses `SERVICE.BIN` part 4 to put the entire tape service inside `T0` (`19DDh`–`1B44h`), leaving page 3 untouched:
+For one or two sides, if page 3 has no room for the 163-byte part or the game file requests `service t0`, `build.py` uses `SERVICE.BIN` part 4 to put the tape routines inside `T0` (`19DDh`–`1B44h`).
 - **Requirements:** Page 0 RAM must not be in DOS's mapper (otherwise `T0` and the game's page 0 conflict on port `FCh`), `rom keep` must not be set, and the remaining tape must fit in at most **16 segments (256 KB)**.
 - **Borrowed page:** Because `TAPIN` runs inside `T0` in page 0, it temporarily borrows page 2 (or page 1 if page 2 is not in a mapper) to read each tape segment, using no stack.
-- **Stub patching:** `tools/patches/t0stub.py` patches `AND H / LD L,A` `TAPION` stubs and records image `places` so `SNAPCAS.COM` patches DOS's mapper slot into them.
+- **Stub patching:** `tools/patches/t0stub.py` rewrites the complete `FC9Ah` trampoline builder and adds `OR n` between `AND H` and `LD L,A`. The restorer supplies DOS's mapper slot number. The trampoline preserves the caller's live slot selections in pages 1–3.
 - **Trade-offs:** No manual `/M` mode and no `TAPIN` header/padding skip (not enough room inside `19DDh`–`1B44h`).
 
 Three- and four-side images need the page 3 part. If no space is available, the builder rejects the image before falling back to `T0`. Use a suitable `service at` placement or a different capture variant.
 
+With either service, the restorer probes mapper readback through page 2. On hardware that reports the mapper bank, a tape call saves and restores the live bank for the page it temporarily uses. Write-only mappers use the bank from the image, or the installed `T0` bank where it replaces the ROM.
+
 ### `T0` and sub-ROM in one slot
 
 On machines where DOS's mapper and the MSX2/MSX2+ sub-ROM share one expanded slot (e.g., `sx2`: RAM in `3-0`, sub-ROM in `3-1`), BIOS `CALSLT` writes the sub-ROM's subslot to `FFFFh` while executing from page 0—which would map `T0` out underneath itself. `build.py` locates `CALSLT`'s subslot routine and `CLPRIM` jump inside `rom.bin` and redirects them to `t_s` and `t_c` in `T0`, which delegate the subslot switch to `sub` in page 3.
+
+Compact `T0` reserves no RAM in page 3 and leaves `CALSLT` unchanged. On a shared primary slot, a sub-ROM call can switch out the running code. If a game reproduces this failure, check whether a machine-specific `service at` placement or capture variant can use the standard service safely.
 
 ## Manual tape
 

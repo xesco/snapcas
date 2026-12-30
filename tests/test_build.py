@@ -155,10 +155,10 @@ class Layout(unittest.TestCase):
     and SERVICE.BIN are assembled from (FORMATS.md, Image)."""
 
     # The names of the fields of FORMATS.md's table of the image, in its
-    # order: None for the mark and for the bytes that are zero.
+    # order: None for the mark and reserved bytes.
     FIELDS = (None, "H_ROM", "H_SUBROM", "H_RECS", "H_WRITES", "H_FLAGS", "H_P3", "H_REGS", "H_I", "H_IM", "H_IFF",
               "H_A8", "H_SUB", "H_MAP", "H_TAIL", "H_VDP1", "H_BORROW", "H_NOEXP", "H_TAILREC", "H_P3REC",
-              "H_PLACES", None, "H_TABLE")
+              "H_PLACES", "H_BANK_READ", None, "H_TABLE")
 
     def setUp(self):
         self.service = build.read_service(SERVICE)
@@ -252,23 +252,23 @@ class Synthetic(unittest.TestCase):
     def test_without_a_part_in_page_3_the_header_lists_the_stubs_value_for_the_restorer(self):
         # Page 0 is RAM of slot 1, outside a mapper, with the stub at 0100h.
         page0 = bytearray(build.PAGE)
-        page0[0x100:0x100 + len(self.STUB)] = self.STUB
+        page0[0x100 - 27:0x100 + len(self.STUB)] = support.TAPION_BUILDER
         snap = self.snapshot({"1-x-0-x": bytes(page0), "3-x-3-0": bytes(build.PAGE)}, a8="C1", sp="F000", service="1",
                         **{"mapper3-x": "20"})
         # The tape holds the stub too, in a block that the game has not read.
-        side1 = CAS_HEADER + b"\xD0" * 10 + b"GAME  " + CAS_HEADER + self.STUB
+        side1 = CAS_HEADER + b"\xD0" * 10 + b"GAME  " + CAS_HEADER + support.TAPION_BUILDER
         header, data, _, scanned, checked = build.build(Snapshot(snap), SERVICE, self.game("t0"), side1)
         h, s = support.Header(header), build.read_service(SERVICE)
         self.assertEqual(h["H_FLAGS"], s["FLAG_T0"])
-        # The build writes LD L,n with n at 0, and the place of n.
-        self.assertEqual(h.places, [(0, 0x100 + 19)])
-        self.assertEqual(data[0][0x100 + 18:0x100 + 20], bytes([0x2E, 0x00]))
-        self.assertIn("patched 1-x-0 274 275\n", checked)
-        self.assertIn("page0:0112 A4 6F > 2E nn  stub's selection of the ROM in page 0\n", scanned)
+        # OR n merges the mapper primary into the live slot register.
+        self.assertEqual(h.places, [(0, 0x8000 | 0x112)])
+        self.assertEqual(data[0][0x110:0x114], bytes.fromhex("A4 F6 00 6F"))
+        self.assertIn("patched 1-x-0 252 275\n", checked)
+        self.assertIn("A4 F6 nn", scanned)
         # No entries in page 3: the code that reaches the tape is only listed,
         # and so is the stub on the tape, whose bytes the restorer cannot fill.
         self.assertIn("page0:0100 11 E1 00 D5 11 D9 CD D5  stub of TAPION\n", scanned)
-        self.assertIn("side1:0032 A4 6F  stub's selection of the ROM in page 0\n", scanned)
+        self.assertIn("side1:004D A4 6F  stub's selection of the ROM in page 0", scanned)
         self.assertEqual(scanned.count(" > "), 1)
         self.assertNotIn("FC D5", scanned)
 

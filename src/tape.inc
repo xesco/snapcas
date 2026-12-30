@@ -285,7 +285,8 @@ D_PAGE_PORT equ $-1
 D_PAGE_HIGH equ $-1
         or d
         ld d,a
-        ld a,0
+D_PAGE_BANK equ $
+        ld a,0                  ; restorer: IN A,(FDh/FEh) when readable
 D_PAGE_SEG equ $-1
         ex de,hl
         out (c),b

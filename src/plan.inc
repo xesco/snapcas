@@ -25,6 +25,7 @@ plan:
         call check_roms
         call check_size
         call check_records
+        call probe_mapper
         call manual_note
         call find_worker_page
         call find_free
@@ -198,6 +199,35 @@ no_call: scf
 
 dos1_put_p2:
         out (0FEh),a
+        ret
+
+; A mapper can have write-only ports. Probe page 2 with interrupts off and
+; restore DOS's bank. Test all bits implemented by DOS's mapper, ignoring
+; unimplemented high bits, which need not read back the value written.
+probe_mapper:
+        ld a,(service)
+        or a
+        ret z
+        ld a,(map_size)
+        dec a
+        ld b,a
+        di
+        xor a
+        out (0FEh),a
+        in a,(0FEh)
+        ld c,a
+        ld a,0FFh
+        out (0FEh),a
+        in a,(0FEh)
+        xor c
+        and b
+        cp b
+        ld a,(dos_seg2)
+        out (0FEh),a
+        ei
+        ret nz
+        ld a,1
+        ld (mapper_read),a
         ret
 
 ; Checks under MSX-DOS 1 that pages 0 to 3 show segments dos_seg0 to dos_seg3
@@ -596,6 +626,7 @@ check_records:
         ld iy,(places_at)
 .chk_place:
         ld a,(iy+2)
+        and 7Fh                 ; bit 15 marks a primary-slot operand
         cp 40h
         jp nc,.bad_image
         ld de,PLACE_SIZE
@@ -619,6 +650,31 @@ check_records:
         ld a,(service)
         or a
         ret z
+        ; Old images have no bank patch. Otherwise live_bank replaces two
+        ; bytes inside T0's cassette code or three bytes inside page 3.
+        ld de,(HDR+H_BANK_READ)
+        ld a,d
+        or e
+        jr z,.bank_ok
+        ld a,(HDR+H_FLAGS)
+        and FLAG_T0
+        jr nz,.compact_bank
+        ld a,d
+        cp 0C0h
+        jp c,.bad_image
+        ld hl,0FFFDh
+        jr .bank_end
+.compact_bank:
+        ld hl,T0_CODE-1
+        or a
+        sbc hl,de
+        jp nc,.bad_image
+        ld hl,T0_END-2
+.bank_end:
+        or a
+        sbc hl,de
+        jp c,.bad_image
+.bank_ok:
         ld a,(p0)
         bit 1,a
         ld de,t_page0

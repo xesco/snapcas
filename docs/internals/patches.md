@@ -24,7 +24,7 @@ Patchers run at two points:
 | `hookfill.py` / `hookfill.tcl` | Capture | Loaders filling `FD9Ah`–`FFF6h` with `C9h` (`RET`) on MSX2/MSX2+ | Caps the fill at `FFC9h` so MSX2 VDP register copies `RG8SAV`–`RG23SAV` (`FFE7h`–`FFF6h`) stay intact (32 games). |
 | `tramp.py` / `tramp.tcl` | Capture + Build | Spanish `FC9Ah` tape trampoline selecting BIOS in page 0 via `A8h` alone (220 games: Opera Soft, Topo Soft, Dro Soft) | On machines where RAM shares slot 0 with main ROM (`sx2-extramapper-mcp`), rewrites the trampoline to switch slot 0's subslot register (restoring the caller's original subslot and preserving block XOR checksums). During build, `tramp.serve` / `serve_live` retargets its tape call to the tape service's actual entry page (including moved parts such as `FFE1h`). |
 | `tapecode.py` | Build | Direct `CALL` to `00E1h`/`00E4h`/`00E7h`/`00F3h`, `LD HL,00E1h/00E4h; CALL`, and `TAPION` stubs in RAM/unread blocks | Rewrites calls to the tape service's page 3 entries (`xxE1h`–`xxF3h`) and flags custom PSG port `A2h` cassette readers in `scan.txt`. |
-| `t0stub.py` | Build | `TAPION` stubs computing `AND H / LD L,A` to select slot 0 before calling `00E1h` in `T0` mode | Replaces the pair with `LD L,nn` and emits an image `place` entry so `SNAPCAS.COM` writes DOS's mapper slot into page 0 at restore time. |
+| `t0stub.py` | Build | Complete `FC9Ah` trampoline builders that select slot 0 before calling `00E1h` in compact `T0` mode | Adds `OR n` between `AND H` and `LD L,A` and uses a tagged `place` to fill in DOS's mapper slot number. The trampoline keeps the live selection in pages 1–3. |
 
 ## Slot patches
 

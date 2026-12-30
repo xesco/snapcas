@@ -489,10 +489,31 @@ class Fill(unittest.TestCase):
         cls.filled_at = s["E_CODE"] - 2
         reads = {"tail": (cls.TAIL, build.TAIL_SIZE), "tail_in_page_2": (cls.TAIL - 0x4000, build.TAIL_SIZE),
                  "entries": (s["E_ENTRY"], cls.filled_at - s["E_ENTRY"]), "filled": (cls.filled_at, 5),
-                 "slttbl": (0xFCC5, 4)}
+                 "slttbl": (0xFCC5, 4), "places": (0x4100, 2), "bank": (s["e_run.bank"], 3)}
+        # Two operands in record 0, one legacy LD L,n and one tagged OR n.
+        header = bytearray(cls.built.header)
+        at = s["H_TABLE"] + s["REC_SIZE"] * cls.header["H_RECS"] + s["WRITE_SIZE"] * cls.header["H_WRITES"]
+        header[s["H_PLACES"]] = 2
+        struct.pack_into("<BHBH", header, at, 0, 0x100, 0, 0x8000 | 0x101)
         cls.memory = support.restorer_memory(
-            cls.MACHINE, support.dos("msxdos2"), work, cls.built.header + b"".join(cls.built.data), jump,
+            cls.MACHINE, support.dos("msxdos2"), work, bytes(header) + b"".join(cls.built.data), jump,
             bytes([0xC3, cls.PC & 0xFF, cls.PC >> 8]), reads)
+
+    def test_bank_load_falls_back_when_the_mapper_is_not_readable(self):
+        # The NMS 8250 reads the mapper, so the normal restore installs IN A,(FCh).
+        self.assertEqual(self.memory["bank"], bytes.fromhex("DB FC 00"))
+        # Simulate a negative probe result just before the restorer fills page 3.
+        r, s = support.symbols("snapcas"), self.service
+        setup = (f'debug set_bp {r["fill_page3"]} $::snapcas '
+                 f'{{debug write memory {r["mapper_read"]} 0}}')
+        memory = support.restorer_memory(
+            self.MACHINE, support.dos("msxdos2"), os.path.join(WORK, "fill-fallback"),
+            self.built.header + b"".join(self.built.data), self.TAIL + s["TAIL_JP"],
+            bytes([0xC3, self.PC & 0xFF, self.PC >> 8]), {"bank": (s["e_run.bank"], 3)}, setup=setup)
+        self.assertEqual(memory["bank"], b"\x3A" + struct.pack("<H", s["E_FC"]))
+
+    def test_only_legacy_places_get_the_full_slot_register(self):
+        self.assertEqual(self.memory["places"], bytes([0xFF, 3]))
 
     def test_one_record_of_page_2_holds_the_tail_and_page_3(self):
         s, h = self.service, self.header
@@ -662,6 +683,16 @@ debug set_bp {symbols["stop_name"]} $::snapcas {{safe {{
         bad_tail = bytearray(support.synthetic_image(facts["crcs"], [mapper]))
         bad_tail[service["H_TAIL"]:service["H_TAIL"] + 2] = (0xFFF0).to_bytes(2, "little")
         files = {"PLACE.SNP": bytes(bad_place), "TAIL.SNP": bytes(bad_tail)}
+        bad_place[at + 2] |= 0x80
+        files["TAGGED.SNP"] = bytes(bad_place)
+        # Replacing a bank load must fit inside the record, including the
+        # NOP after IN A,(FCh) in the three-byte page 3 instruction.
+        segment = (service["REC_SERVICE"], 0, 0, 0, 0)
+        files["BANK.SNP"] = support.synthetic_image(
+            facts["crcs"], [mapper, segment, segment], H_P3=0xFC, H_BANK_READ=(0xFE, 0xFF))
+        files["COMPACT.SNP"] = support.synthetic_image(
+            facts["crcs"], [mapper, segment, segment], H_FLAGS=service["FLAG_T0"], H_BORROW=2,
+            H_BANK_READ=(0xFF, 0x3F))
         plans, screen = support.restorer_plans(support.PHC28S, support.NEXTOR, work, files)
         self.assertEqual(plans, {})
         for name in files:

@@ -47,7 +47,7 @@ All multi-byte integers are little-endian. CRC-16 uses CRC-16/CCITT-FALSE (polyn
 | 12 | 1 | Number of records (max 255) |
 | 13 | 1 | Number of port writes (max 255) |
 | 14 | 1 | Flags: bit 0 = `rom keep`, bit 1 = `service t0`, bit 2 = entry code has `sub0` |
-| 15 | 1 | Page 3 entry page of the tape service (`FCh` default, `0` without page 3 part); entries start at `xxE1h` |
+| 15 | 1 | Tape service entry page (`xxE1h`), or `0` without a page 3 part |
 | 16 | 24 | CPU registers: `AF`, `BC`, `DE`, `HL`, `AF'`, `BC'`, `DE'`, `HL'`, `IX`, `IY`, `SP`, `PC` |
 | 40 | 1 | `I` register |
 | 41 | 1 | Interrupt mode (`IM`) |
@@ -62,7 +62,8 @@ All multi-byte integers are little-endian. CRC-16 uses CRC-16/CCITT-FALSE (polyn
 | 57 | 1 | Record index holding the tail |
 | 58 | 1 | Record index holding the game's page 3 (with tape service), else `0` |
 | 59 | 1 | Number of places (max 255) |
-| 60 | 4 | Reserved (`0`) |
+| 60 | 2 | Address of the bank-save instruction, or `0` to use the fixed bank. The restorer patches this instruction to read the live bank on readable mappers. |
+| 62 | 2 | Reserved (zero) |
 | 64 | 4 per record | Record table |
 | 64 + 4 × records | 2 per port write | Port writes: `(port, value)` |
 | After the port writes | 3 per place | Places: `(record_index, offset_lo, offset_hi)` |
@@ -77,7 +78,9 @@ All multi-byte integers are little-endian. CRC-16 uses CRC-16/CCITT-FALSE (polyn
 | VRAM block (16 KB) | `4` | Block (0–7) | `0` | `0` |
 | VRAM block of all zeros (0 payload bytes) | `5` | Block (0–7) | `0` | `0` |
 
-When a game maps one mapper segment into two pages, it appears once in the record table with the lower page number; bytes 57–58 identify the tail and page 3 records explicitly. Each **place** entry names a byte in RAM where `SNAPCAS.COM` writes the slot-register value selecting DOS's mapper in page 0 (used for `TAPION` stubs in `T0` mode).
+When a game maps one mapper segment into two pages, it appears once in the record table with the lower page number. Bytes 57–58 identify the tail and page 3 records explicitly.
+
+Each **place** entry names a byte in RAM. If bit 15 of its offset is set, `SNAPCAS.COM` writes DOS's primary slot number (0–3) into an `OR n` operand. The stub combines it with the live slot register. Earlier format-6 images leave bit 15 clear and receive the full slot-register value. Use the updated `SNAPCAS.COM` for images with tagged places, which older versions reject.
 
 ## Tail
 
@@ -114,7 +117,7 @@ The tail is 26 bytes of code written below the game's `SP` and completed by `bui
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | Version (`21`); `build.py` rejects any other version. |
+| 0 | 1 | Version (`22`). `build.py` requires this version. |
 | 1 | 1 | Part count (`9`). |
 | 2 | 4 × parts | `(offset, length)` table (16-bit LE each). |
 
@@ -122,9 +125,9 @@ The tail is 26 bytes of code written below the game's `SP` and completed by `bui
 |---|---|
 | 0 | Tail (26 bytes). |
 | 1 | `T0` BIOS stubs (`19DDh`–`1B44h`), plus `t_s`/`t_c` sub-ROM `CALSLT` helpers and `t_res` resident hook. |
-| 2 | Page 3 service part (assembled at `FCE1h`–`FD7Eh`: 26-byte entries + data up to `E_STOP`, then 132-byte code block from `P3_CODE`). |
+| 2 | Page 3 service part (assembled at `FCE1h`–`FD83h`: 26-byte entries and data through `E_STOP`, then a 137-byte block from `P3_CODE`). |
 | 3 | Code segment header and routines. The builder appends the side table and tape data. |
-| 4 | `T0`-only tape service (`19DDh`–`1B44h`, no page 3 part). |
+| 4 | Compact tape service (`19DDh`–`1B44h`). |
 | 5 | Resident call routines (`res3`, `resb`, `res3g`, `resbg`, `res3e`, `resbe`) and `sub0`. |
 | 6 | Sorted symbol table: `(value_u16, name_len_u8, ascii_name)`. |
 | 7 | High-byte relocation offsets for moving the page 3 part (derived by assembling at `FCE1h` and `FBE1h`). |
@@ -175,7 +178,7 @@ The builder rounds the table size up to a multiple of eight bytes. A single side
 
 ### Compact service
 
-In `T0`-only mode (`19DDh`), the segment table holds up to 16 tape segments. Three borrowed-page bytes follow (saved `A8h`, page mask and DOS mapper slot bits), then the saved VDP registers 7 and 1. Code begins at offset `29h` (`1A06h`). To fit the 360-byte BIOS region, the service stores the mapper port, page high byte, game segment, flash settings, current side and two-side flag in instruction operands. The builder locates these fields through the exported `t0m.D_*` symbols.
+In compact `T0` mode (`19DDh`), the segment table holds up to 16 tape segments. Three borrowed-page bytes follow (saved `A8h`, page mask and DOS mapper slot bits), then the saved VDP registers 7 and 1. Code begins at offset `29h` (`1A06h`). The service stores the mapper port, page high byte, fallback game segment, flash settings, current side and two-side flag in instruction operands. The builder locates these fields through the exported `t0m.D_*` symbols.
 
 ### Page 3 entry data (`xxF6h`–`xxFAh`)
 
@@ -184,7 +187,7 @@ In `T0`-only mode (`19DDh`), the segment table holds up to 16 tape segments. Thr
 | `xxF6h` (`E_SLOT`) | DOS's mapper slot ID (restorer) |
 | `xxF7h` (`E_T0`) | `T0` segment (restorer) |
 | `xxF8h` (`E_CODE`) | Code segment (restorer) |
-| `xxF9h` (`E_FC`) | Game's `FCh` register (`build.py`) or `T0` segment (restorer) |
+| `xxF9h` (`E_FC`) | Fallback `FCh` value for write-only mappers. The builder starts with the game's snapshot bank, and the restorer uses the `T0` segment when it replaces the ROM. |
 | `xxFAh` (`E_STOP`) | `1` while manual tape is stopped |
 
 ## CAS and TSX

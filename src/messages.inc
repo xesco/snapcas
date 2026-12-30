@@ -243,6 +243,7 @@ m_ss:       db 0                ; and its subslot
 m_sub:      db 0                ; the snapshot's subslot register of that slot
 map_slot:   db 0
 map_size:   db 0                ; DOS's mapper's segments, 0 for 256
+mapper_read: db 0               ; the mapper ports can be read back
 dos_seg0:   db 0                ; DOS's segments in pages 0 to 3
 dos_seg1:   db 0
 dos_seg2:   db 0

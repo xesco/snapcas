@@ -18,7 +18,7 @@ This document covers how `bin/SNAPCAS.COM` restores a `.SNP` image on real hardw
    - If free segments are insufficient, prints `needs N free mapper segments, and DOS has M` and exits cleanly to DOS.
 3. **Stream records from disk:**
    - Reads each 16 KB record directly into its destination RAM/VRAM/service segment (or into its holding segment if it collides with DOS). Type `5` zero-VRAM records zero VRAM without reading disk bytes.
-   - Patches `fill_page3` (`E_SLOT`, `E_T0`, `E_CODE`, `E_FC`, and `SLTTBL` if needed), fills the code segment's segment table and `/M` mode byte, and applies every `place` entry (DOS mapper slot in page 0 for `T0` mode).
+   - Fills the tape service's slot and segment fields, `SLTTBL` when needed, the tape segment table, and the `/M` mode byte. It enables live bank reads on readable mappers and fills the tagged slot operands for compact tape stubs.
    - Completes the restorer-owned bytes of the 26-byte tail (`TAIL_MAP`, `TAIL_PORT`, `TAIL_A8`, `TAIL_SUB`, `TAIL_LD`) inside the tail record (`H_TAILREC`).
 4. **Stop floppy motor & shut down DOS:**
    - Waits 180 VDP ticks (~3 s) with interrupts enabled so floppy drive motors spin down cleanly.
@@ -34,7 +34,7 @@ This document covers how `bin/SNAPCAS.COM` restores a `.SNP` image on real hardw
 | Point | What it verifies | Failure conditions |
 |---|---|---|
 | **1 — Restore fidelity** | At the exact tail `JP`, compares every kept RAM page (excluding `build.txt`'s patched ranges and `FCC9h`–`FD88h` clear), VRAM, CPU registers, slots, mapper registers, VDP/palette/VRAM pointer, and PSG state against `snap/`. | Restorer exits with an error message, tail `JP` never executes within timeout, or any register/memory byte differs. |
-| **2 — Page 3 protection** | Watchpoints monitor the tape service's page 3 block(s), `sub0`, `rescode`, and `resstack` (when `SP` is outside `resstack`) during the 60 s run. | The game writes into any guarded byte (excluding `E_STOP` writes from the service itself, or tape-service writes after the tape reaches its end). |
+| **2 — Page 3 protection** | Watchpoints monitor the tape service's page 3 blocks, `sub0`, `rescode`, and `resstack` (when `SP` is outside `resstack`) during the 60 s run. | The game writes into a guarded byte. The check ignores the service's own writes and stops guarding its blocks when it detects the end of tape. |
 | **3 — Stability** | Watches for restarts of `SNAPCAS.COM`, the BIOS boot screen at 2+ savestates, `RST 38h` execution, stack wraparound and stalled BIOS tape reads. | Reboots to DOS or boot screen, executes >100,000 `FFh` (`RST 38h`) bytes, enters `0038h` with >32 distinct `SP` values below `0100h`, or remains in the BIOS tape reader as described below. Intentional loader resets that start the game pass. |
 | **4 — No BASIC error** | Inspects text screens at savestates for standard MSX-BASIC error messages (e.g. `Syntax error in ...`, `Overflow in ...`). | Any BASIC error message appears. Games intentionally pausing at `Ok` without an error pass. |
 

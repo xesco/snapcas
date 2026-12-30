@@ -7,7 +7,7 @@
 
         include "service.inc"
 
-VERSION equ 21
+VERSION equ 22
 
         org 0
 
@@ -288,7 +288,8 @@ tapiof:
 ; From the entries of TAPION and TAPIN, which return with interrupts off, as
 ; the BIOS's TAPION does: selects DOS's mapper in page 0, calls the code
 ; segment's routine at HL on the stack below E_STACK, and selects the game's
-; page 0 again, with mapper register FCh at E_FC, and the game's stack. It
+; page 0 again and its current mapper bank when the hardware can read it.
+; E_FC supplies the bank on write-only mappers. It also restores the game's stack and
 ; returns what tramp returns, so that an entry and T0's stub of the same
 ; routine leave the same registers: a game can count on the B = 0 that the
 ; BIOS's TAPIN leaves (tape.inc, next_byte).
@@ -309,8 +310,10 @@ e_run:
         and 3
         or b
         out (0A8h),a
+.bank:  ld a,(E_FC)             ; restorer: IN A,(FCh) / NOP when readable
+        ld (e_bank+1),a
 .call:  call tramp              ; A is also in D. build.py: sub0 for FLAG_P0
-        ld a,(E_FC)
+e_bank: ld a,0
         out (0FCh),a
         ld a,(e_a8)
         out (0A8h),a
@@ -660,6 +663,8 @@ file_end:
         export REC_SIZE
         export WRITE_SIZE
         export PLACE_SIZE
+        export PLACE_PRIMARY
+        export H_BANK_READ
         export FLAG_ROM_KEEP
         export FLAG_T0
         export FLAG_P0
@@ -681,6 +686,7 @@ file_end:
         export e_sp
         export e_run
         export e_run.call
+        export e_run.bank
         export tramp
         export resc
         export resc_stack
@@ -814,6 +820,7 @@ file_end:
         export t0m.D_PAGE_PORT
         export t0m.D_PAGE_HIGH
         export t0m.D_PAGE_SEG
+        export t0m.D_PAGE_BANK
         export t0m.D_BORDER
         export t0m.D_FRAMES
         export t0m.D_VDP7

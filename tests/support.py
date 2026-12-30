@@ -49,6 +49,10 @@ DOS_DIR = msx.DOS
 NEXTOR = os.environ.get("NEXTOR_DIR", os.path.join(DOS_DIR, "nextor"))
 SERVICE = os.path.join(ROOT, "bin", "SERVICE.BIN")
 COM = os.path.join(ROOT, "bin", "SNAPCAS.COM")
+# FC9Ah TAPION stub builder, including the loop that leaves B at zero.
+TAPION_BUILDER = bytes.fromhex(
+    "21 A6 FC 06 0C 2B 56 2B 5E D5 10 F9 7C 60 68 39 31 A4 FC "
+    "11 61 C9 D5 11 D9 ED D5 11 E1 00 D5 11 D9 CD D5 11 ED 69 D5 E5 D9 0E A8 ED 60 A4 6F CD 9A FC")
 PHC28S = "phc28s-ram64k-carnivore2"
 VG8020 = "vg8020-carnivore2"
 
@@ -534,7 +538,7 @@ def said(text):
     return re.sub(r"\s", "", text)
 
 
-def restorer_memory(machine, dos_folder, folder, image, jump, code, reads, seconds=120):
+def restorer_memory(machine, dos_folder, folder, image, jump, code, reads, seconds=120, setup=""):
     """Restores an image, as GAME.SNP, to the end: the run stops when the CPU
     is at the address jump while the bytes of code are there, as at the tail's
     jump to the game. Returns the restored machine's memory then, as the CPU
@@ -551,6 +555,7 @@ debug set_bp {restorer["check_roms"]} $::snapcas {{safe {{
     reg PC [word_at [reg SP]]
     reg SP [expr {{[reg SP] + 2}}]
 }}}}
+{setup}
 debug set_bp {jump} {{[debug read_block memory {jump} {len(code)}] eq [binary format c{len(code)} {msx.tcl_bytes(code)}]}} {{safe {{
     set f [open {msx.tcl_word(out)} w]
     foreach {{name address length}} {{{" ".join(f"{name} {at} {length}" for name, (at, length) in reads.items())}}} {{
