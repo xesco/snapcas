@@ -178,12 +178,33 @@ class Gate(unittest.TestCase):
         build.write_image(self.folder, MACHINE, self.folder)
         return Path(published)
 
-    def sync(self, machine=MACHINE):
+    def sync(self, machine=MACHINE, game=None, status=0):
         out, err = io.StringIO(), io.StringIO()
         argv = ["snapcas.py", "sync", machine, self.card]
+        if game is not None:
+            argv.append(game)
         with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            self.assertEqual(snapcas.main(), 0, err.getvalue())
+            self.assertEqual(snapcas.main(), status, err.getvalue())
         return out.getvalue(), err.getvalue()
+
+    def test_sync_selects_a_built_folder_without_a_catalogue_entry(self):
+        self.publish()
+        image = Path(gamefile.IMAGES, MACHINE, "PACK", "LEVEL", "PART2.SNP")
+        image.parent.mkdir(parents=True)
+        image.write_bytes(b"second part")
+        out, err = self.sync(game="pack/Level")
+        self.assertEqual(err, "")
+        self.assertIn("copied 2, unchanged 0", out)
+        target = Path(self.card, "SNAPCAS", "P", "PACK", "PART2.SNP")
+        self.assertEqual(target.read_bytes(), image.read_bytes())
+        self.assertTrue(Path(self.card, "BIN", "SNAPCAS.COM").is_file())
+        self.assertFalse(Path(self.card, "SNAPCAS", "CUSTOM").exists())
+        self.assertIn("unchanged 2", self.sync(game="PACK/LEVEL")[0])
+
+    def test_sync_missing_game_copies_nothing(self):
+        self.publish()
+        self.assertIn("no built image", self.sync(game="custom/GAM", status=1)[1])
+        self.assertEqual(os.listdir(self.card), [])
 
     def test_sync_warns_for_the_exact_failed_image_even_after_other_variant_trials(self):
         published = self.publish()
@@ -202,7 +223,7 @@ class Gate(unittest.TestCase):
         self.assertIn("--check", err)
         self.assertIn("copied 1, unchanged 1", out)
         self.assertEqual(target.read_bytes(), original)
-        self.assertEqual(self.sync()[1], err)
+        self.assertEqual(self.sync(game="custom/game")[1], err)
         # Rechecking the original clears only its own warning.
         build.write_image(self.folder, MACHINE, self.folder)
         with self.left(PASSES):

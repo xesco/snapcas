@@ -85,10 +85,10 @@ This walkthrough builds *Gauntlet* for a Sanyo PHC-28S (`phc28s-ram64k-carnivore
 4. **Sync to your SD card:**
 
    ```sh
-   ./snapcas.py sync phc28s-ram64k-carnivore2 /Volumes/MSX
+   ./snapcas.py sync phc28s-ram64k-carnivore2 /Volumes/MSX gauntlet
    ```
 
-   `sync` copies `SNAPCAS.COM` into `BIN/` and organizes images under `SNAPCAS/<letter>/` (`0-9` for leading digits), verifying every copy byte-for-byte.
+   Omit `gauntlet` to sync every built game for this machine. `sync` copies `SNAPCAS.COM` into `BIN/` and organizes images under `SNAPCAS/<letter>/` (`0-9` for leading digits), verifying every copy byte-for-byte.
 
 5. **Run on your MSX:**
 

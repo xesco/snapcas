@@ -45,13 +45,15 @@ def card_path(key, name):
     return os.path.join("SNAPCAS", letter(name), name)
 
 
-def card_files(images, snapcas_com):
+def card_files(images, snapcas_com, game=None):
     """The files to put on the card, as {path on the card: source}: SNAPCAS.COM
-    and each game's files below images, the machine's folder of images/."""
+    and built images, optionally limited to one game's relative folder."""
     files = {os.path.join("BIN", "SNAPCAS.COM"): snapcas_com}
     for folder, dirs, names in sorted(os.walk(images)):
         dirs.sort()
         key = os.path.relpath(folder, images).replace(os.sep, "/")
+        if game is not None and key.casefold() != game.casefold():
+            continue
         for name in sorted(names):
             if key == "." or not name.upper().endswith(SUFFIXES):
                 continue
@@ -59,6 +61,8 @@ def card_files(images, snapcas_com):
             if path in files:
                 raise CardError(f"{files[path]} and {os.path.join(folder, name)} both go to {path}")
             files[path] = os.path.join(folder, name)
+    if game is not None and len(files) == 1:
+        raise CardError(f"{game}: no built image under {images}")
     return files
 
 

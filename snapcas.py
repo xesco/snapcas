@@ -4,7 +4,7 @@ it in openMSX, and lists the games and the machines.
 
 Usage: snapcas.py snap <game> <machine> [--check [--dos <dir>]]
        snapcas.py try <game> <machine> [--dos <dir>]
-       snapcas.py sync <machine> <destination>
+       snapcas.py sync <machine> <destination> [<game>]
        snapcas.py list [text] [--all]
        snapcas.py machines
 
@@ -16,7 +16,7 @@ file lists, and the first that passes gives the capture line for the machine's
 game file. An error in the input files, which stops the capture with status 1,
 stops the command at once. try starts openMSX with a disk of the DOS files,
 SNAPCAS.COM and the game's image, and types SNAPCAS <GAME>. sync copies a
-machine's images and SNAPCAS.COM to a card. Without arguments, the command
+machine's images (or one game) and SNAPCAS.COM to a card. Without arguments, the command
 prints its help.
 
 Exit status: 0 on success, 1 for an error in the command line or the input
@@ -219,7 +219,7 @@ def sync_card(args):
         machine = find_machine(args.machine)
         card.check_destination(args.destination)
         images = os.path.join(gamefile.IMAGES, machine)
-        files = card.card_files(images, os.path.join(ROOT, "bin", "SNAPCAS.COM"))
+        files = card.card_files(images, os.path.join(ROOT, "bin", "SNAPCAS.COM"), args.game)
 
         def warn_failed(source, data):
             key = gamefile.path_below(os.path.dirname(source), images)
@@ -307,6 +307,7 @@ def main():
                                          "failed --check. No image on the card is deleted.")
     sync_.add_argument("machine", help="a machine's name, as snapcas.py machines lists it")
     sync_.add_argument("destination", help="the card's top folder, such as /Volumes/MSX")
+    sync_.add_argument("game", nargs="?", help="copy only this game's image (default: all built images)")
     sync_.set_defaults(run=sync_card)
     games = verbs.add_parser("list", help="list the games snapcas supports, or search them by name",
                              description="List the games snapcas supports, or search them by name.")

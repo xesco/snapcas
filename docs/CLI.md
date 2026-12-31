@@ -11,7 +11,7 @@ Run `./snapcas.py` from the repository root on macOS/Linux (`python3 snapcas.py`
 | `snapcas.py list [text] [--all]` | Search or list shipped and custom games. |
 | `snapcas.py machines` | List all 13 shipped MSX configurations. |
 | `snapcas.py snap <game> <machine> [--check [--dos <dir>]]` | Download tapes, build a `.SNP` image, and optionally check it. |
-| `snapcas.py sync <machine> <destination>` | Copy `SNAPCAS.COM` and built images to an SD card or disk folder. |
+| `snapcas.py sync <machine> <destination> [<game>]` | Copy `SNAPCAS.COM` and built images to an SD card or disk folder. |
 | `snapcas.py try <game> <machine> [--dos <dir>]` | Launch a built image interactively in `openMSX` with video and sound. |
 | `snapcas.py --version` | Print the `snapcas` version and exit. |
 
@@ -105,10 +105,16 @@ Point 3 fails if a BIOS read without tape service is already in progress at rest
 ## sync
 
 ```sh
-./snapcas.py sync <machine> <destination>
+./snapcas.py sync <machine> <destination> [<game>]
 ```
 
-Copies `bin/SNAPCAS.COM` and every built image under `images/<machine>/` to the root of an SD card or disk folder (e.g. `/Volumes/MSX`).
+Copies `bin/SNAPCAS.COM` and either one built image or all images for the machine to an SD card or disk folder.
+
+```sh
+./snapcas.py sync phc28s-ram64k-carnivore2 /Volumes/MSX GAUNTLET
+```
+
+The optional game name matches a folder under `images/<machine>/` regardless of case. Include the prefix for a compilation or custom game (e.g. `SUPERMSX/GOLF` or `custom/MYGAME`). If no built image matches, nothing is copied. The game catalogue is never consulted. Omit the game to copy every built image under `images/<machine>/`.
 
 | Source | Destination on card |
 |---|---|
