@@ -1,6 +1,6 @@
 # Agents
 
-This runbook is for AI coding agents working on `snapcas`. It defines hard rules, key paths, and step-by-step workflows for guiding users, building images, adding machines or games, and debugging failures in `openMSX` or on real MSX hardware. For schemas and internals, follow the linked docs rather than guessing.
+Use the named workflows below for the prompts in the [quickstart](README.md#quickstart-with-an-ai-agent).
 
 ## Hard rules
 
@@ -36,7 +36,7 @@ When a user asks to play a game (by name or local `.CAS`), execute the steps for
 2. **Verify tools:** confirm Python 3 and `openMSX` run; if missing, give install instructions and wait.
 3. **Match machine:** run `./snapcas.py machines`. If none matches, run [Add a machine](#add-a-machine) steps 1–5.
 4. **Build and check:** run [Make a game's image](#make-a-games-image) steps 1 & 3 (or [Add a game](#add-a-game) steps 1–4 for a local `.CAS`). If unfixable, explain why and stop; never edit `tests/*-failures.txt` for a user's custom game.
-5. **Sync to card:** ask the user to insert their MSX card and provide its path, run `./snapcas.py sync`, and give the two MSX commands (`CD \SNAPCAS\<letter>` or `\SNAPCAS\CUSTOM`, then `\BIN\SNAPCAS <GAME>`).
+5. **Sync to card only when asked.** Confirm the mounted card path with the user. Run `./snapcas.py sync <machine> <destination>` and give the two MSX commands from [Running an image](docs/PLAYING.md#running-an-image). Use `CD \SNAPCAS\<letter>`, `CD \SNAPCAS\0-9` or `CD \SNAPCAS\CUSTOM`, then `\BIN\SNAPCAS <GAME>`.
 6. **Verify on hardware:** ask the user to play and report what they see:
    - `SNAPCAS` message at DOS prompt → usually wrong machine/slot match; confirm slots and return to step 3.
    - Stops during level load → give [Tape keys](docs/PLAYING.md#tape-keys) or `/M` mode.
@@ -92,7 +92,7 @@ Copy a similar machine file and update the model. The first comment sentence mus
 Add `dosfiles`, `width`, `hold`, `press`, `resident`, or `parent` as needed ([docs/FILES.md](docs/FILES.md#machine-file)).
 
 ### 4. Add capture variant(s)
-If the disk cartridge sits in a lower slot than internal RAM, add a variant in `machines/capture/` without that cartridge (reuse an existing variant like `vg8020` if identical) and reference it with `variant`. If slot 0 is expanded and holds only the main ROM in subslot 0, add a `<model>-noexp0-...` variant (see `Sony_HB-F700P_noexp0.xml` in `Makefile`). Variants without a disk system may boot into built-in firmware menus and need `hold` or `press` lines.
+If the disk cartridge sits in a lower slot than internal RAM, add a variant in `machines/capture/` without that cartridge (reuse an existing variant like `vg8020` if identical) and reference it with `variant`. If slot 0 is expanded and holds only the main ROM in subslot 0, add a `<model>-noexp0-...` variant (see `Sony_HB-F700P_noexp0.xml` in `mk/firmware.mk`). Variants without a disk system may boot into built-in firmware menus and need `hold` or `press` lines.
 
 ### 5. Check three games
 Test a single-load game, a multi-load game, and a variant-captured game (adding the variant's `capture` line for the third):
@@ -118,14 +118,14 @@ Add the machine to [docs/MACHINES.md](docs/MACHINES.md#supported-machines) and u
 ```sh
 make games MACHINE=<machine>
 ```
-Runs all 1,561 games (~30 min), auto-retrying capture variants and writing `capture` lines into `<machine>.txt` (`FIX=0` disables retry). Do not edit `bin/` or `tools/` mid-run (hash changes trigger full rebuilds). Fix remaining failures, then update the working-games count in [docs/MACHINES.md](docs/MACHINES.md#supported-machines).
+Runs the shipped catalogue. By default, retries can write `capture` lines into `<machine>.txt`. For a diagnostic run without automatic fixes, use `make games MACHINE=<machine> FIX=0`. Do not edit `bin/` or `tools/` mid-run (hash changes trigger full rebuilds). Fix remaining failures, then update the working-games count in [docs/MACHINES.md](docs/MACHINES.md#supported-machines).
 
 ## Add a game
 
 Custom games live in `custom/<GAME>/` (git-ignored; [custom/README.md](custom/README.md)).
 
 1. Create `custom/<GAME>/` (uppercase, up to 8 alphanumeric chars) and copy the user's `.CAS` file(s) there without moving their originals.
-2. Write `custom/<GAME>/game.txt` with a title comment, `cas <SIDE1>.CAS`, and optional `side2 <SIDE2>.CAS`.
+2. Write a title comment and `cas <SIDE1>.CAS` in `custom/<GAME>/game.txt`. Add one line per additional side in order, using `side2`, `side3`, then `side4`. Keep filenames local and skip no side numbers. See the [four-side example](custom/README.md).
 3. Build and check: `./snapcas.py snap custom/<GAME> <machine> --check`.
 4. Fix any failures in `custom/<GAME>/game.txt` or `custom/<GAME>/<machine>.txt` (add `sha1` via `shasum custom/<GAME>/*.CAS` if using `patch`). Never edit `tests/*-failures.txt` for custom games.
 5. **Share (only if user asks):** move folder to `games/`, add `sha1` and `url`, move tapes to `downloads/`, run `make games` on machines with `out/games/` results, and increment the game count in [README.md](README.md).
@@ -164,7 +164,7 @@ Read `snap/log.txt`, `snap/error.txt`, `scan.txt`, and `check/report.txt`, compa
 | `point 4: fail` (BASIC error) | BASIC program error | Patch BASIC text (note: `SNAPCAS_KEYS=1` typing `0`/`1` into pure BASIC prompts is a false positive) |
 
 ### 3. Patch the code
-The tools already auto-patch 11 common loader/slot patterns ([docs/internals/patches.md](docs/internals/patches.md#patcher-catalog)). For remaining unpatched writes (logged as `for a patch line` in `snap/log.txt`):
+The tools already auto-patch common loader and slot patterns ([docs/internals/patches.md](docs/internals/patches.md#patcher-catalog)). For remaining unpatched writes (logged as `for a patch line` in `snap/log.txt`):
 1. Check `scan.txt` first (unread-block findings aren't auto-patched; fix block checksums if the loader verifies them).
 2. Otherwise locate `D3 A8` (`OUT (0A8h),A`), `CD 3B 01` (`WSLREG`), `D3 FE` (Spectrum beeper on mapper port), or `DB A8` in the tape or snapshot RAM.
 3. Compute slot register value `A8h` = `page3*64 + page2*16 + page1*4 + page0` (e.g. `FCh` = ROM in 0, RAM in 3; `A8h` = ROM in 0, RAM in 2; `14h` = PHC-28S internal page 3 in 0, RAM cart in 1). On expanded slot 0 (e.g. `sx2-extramapper-mcp`), write slot 0's subslot register at `FFFFh` (`54h` = BIOS p0 + RAM p1–3, `55h` = RAM all pages, `50h` = BASIC) and update `SLTTBL` (`FCC5h`) if the game calls `ENASLT`. See [docs/NOTES.md](docs/NOTES.md#loaders-and-slots).
